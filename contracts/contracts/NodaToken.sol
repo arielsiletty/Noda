@@ -81,6 +81,13 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
     /// @notice Emitted once for every logged non-mint/non-burn transfer.
     event Logged(uint64 indexed transferId, address indexed from, address indexed to);
 
+    /// @notice Emitted when a wallet returns its dirty balance to the quarantine address.
+    event DirtyReturned(
+        address indexed from,
+        address indexed quarantine,
+        uint64 indexed transferId
+    );
+
     /// @notice Emitted when the council places a pending unwrap request on hold.
     event UnwrapHeldByCouncil(bytes32 indexed unwrapRequestId);
 
@@ -143,6 +150,26 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
             euint64.unwrap(transfer.amount),
             euint64.unwrap(transfer.dirty)
         );
+    }
+
+    /// @notice Sends the caller's entire encrypted dirty balance to the quarantine address.
+    /// @dev A caller whose dirty handle was never initialized (a never-tainted clean wallet) is a silent
+    ///      no-op returning `0`: no transfer, no log entry, and no event. Once the dirty handle exists it is
+    ///      transferred even if its encrypted value is zero, since the contract cannot branch on ciphertext.
+    ///      Relies on the `dirty <= balance` invariant and the dirty-first rule so the moved amount equals
+    ///      the caller's dirty balance; the caller's dirty becomes zero and quarantine receives exactly that
+    ///      taint. Uses the standard transfer path, so it emits `ConfidentialTransfer`, appends a transfer
+    ///      log entry, and advances the caller's outgoing chain. Grants quarantine no extra ACL on dirty state.
+    /// @return transferId The id of the logged transfer, or `0` for an uninitialized clean wallet.
+    function returnDirty() external returns (uint64 transferId) {
+        euint64 dirty = _readDirty(msg.sender);
+        if (!FHE.isInitialized(dirty)) {
+            return 0;
+        }
+
+        _transfer(msg.sender, quarantine, dirty);
+        transferId = lastOut[msg.sender];
+        emit DirtyReturned(msg.sender, quarantine, transferId);
     }
 
     /// @dev Returns `account`'s encrypted dirty balance, lazily initializing it to encrypted zero.
