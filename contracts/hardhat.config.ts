@@ -8,6 +8,10 @@ export default defineConfig({
   solidity: {
     // FHE requires >=0.8.24 and OpenZeppelin Confidential Contracts >=0.8.27.
     version: "0.8.28",
+    settings: {
+      // NodaToken exceeds the 24 KiB EIP-170 limit without optimization.
+      optimizer: { enabled: true, runs: 200 },
+    },
   },
   networks: {
     // Local development network used by `npx hardhat node`.
