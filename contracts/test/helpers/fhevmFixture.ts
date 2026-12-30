@@ -16,6 +16,7 @@ export interface FixtureWallets {
 export interface FhevmFixture {
   viem: NetworkConnection["viem"];
   fhevm: NetworkConnection["fhevm"];
+  networkHelpers: NetworkConnection["networkHelpers"];
   wallets: FixtureWallets;
   publicClient: PublicClient;
 }
@@ -28,7 +29,7 @@ const REQUIRED_ACCOUNTS = 10;
  * Every call creates an isolated chain, so each test can use this fixture without shared state.
  */
 export async function createFhevmFixture(): Promise<FhevmFixture> {
-  const { viem, fhevm } = await network.create();
+  const { viem, fhevm, networkHelpers } = await network.create();
   const walletClients = await viem.getWalletClients();
 
   if (walletClients.length < REQUIRED_ACCOUNTS) {
@@ -66,5 +67,5 @@ export async function createFhevmFixture(): Promise<FhevmFixture> {
     });
   }
 
-  return { viem, fhevm, wallets, publicClient };
+  return { viem, fhevm, networkHelpers, wallets, publicClient };
 }

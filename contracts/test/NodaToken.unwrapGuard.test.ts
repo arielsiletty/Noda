@@ -137,7 +137,9 @@ async function requestUnwrap(
 }
 
 async function finalizeRequest(harness: Harness, unwrapRequestId: Hex) {
-  const { fhevm, token, wallets } = harness;
+  const { fhevm, token, wallets, networkHelpers } = harness;
+  // T3.2 enforces unwrapDelay before finalization; mature each request before proving it.
+  await networkHelpers.time.increase(Number(UNWRAP_DELAY));
   const { clearValue, checkSignaturesArgs } = await fhevm.helpers.decryptPublicUint64WithSignatures(
     {
       euint64: unwrapRequestId,
