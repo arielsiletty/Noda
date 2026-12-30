@@ -9,6 +9,8 @@ import { createFhevmFixture } from "./helpers/fhevmFixture.js";
 const UNWRAP_DELAY = 600n;
 const RANDOM_SEED = 0x6e6f6461;
 const RANDOM_STEPS = 100;
+const RANDOM_UNWRAP_SEED = 0x756e7772;
+const RANDOM_UNWRAP_STATES = 6;
 
 async function deployHarness() {
   const fixture = await createFhevmFixture();
@@ -75,6 +77,51 @@ async function transfer(harness: Harness, sender: Wallet, to: Address, amount: b
   });
 }
 
+async function requestUnwrap(
+  harness: Harness,
+  wallet: Wallet,
+  amount: bigint,
+  recipient: Address = wallet.account.address,
+) {
+  const { fhevm, publicClient, token } = harness;
+  const input = await encryptUint64(fhevm, {
+    value: amount,
+    contractAddress: token.address,
+    userAddress: wallet.account.address,
+  });
+  await token.write.unwrap(
+    [wallet.account.address, recipient, input.externalEuint64, input.inputProof],
+    { account: wallet.account },
+  );
+  const events = await publicClient.getContractEvents({
+    address: token.address,
+    abi: token.abi,
+    eventName: "UnwrapRequested",
+    fromBlock: 0n,
+  });
+  const event = events[events.length - 1];
+  assert.ok(event, "expected UnwrapRequested event");
+  const unwrapRequestId = event.args.unwrapRequestId;
+  assert.ok(unwrapRequestId);
+  assert.notEqual(unwrapRequestId, zeroHash, "unwrap request id must never be zero");
+  return unwrapRequestId;
+}
+
+async function finalizeUnwrapRequest(harness: Harness, unwrapRequestId: Hex) {
+  const { fhevm, token, wallets, networkHelpers } = harness;
+  await networkHelpers.time.increase(Number(UNWRAP_DELAY));
+  const { clearValue, checkSignaturesArgs } = await fhevm.helpers.decryptPublicUint64WithSignatures(
+    {
+      euint64: unwrapRequestId,
+    },
+  );
+  await token.write.finalizeUnwrap(
+    [unwrapRequestId, clearValue, checkSignaturesArgs.decryptionProof],
+    { account: wallets.deployer.account },
+  );
+  return clearValue;
+}
+
 async function readCleartext(harness: Harness, handle: Hex) {
   assert.notEqual(handle, zeroHash, "expected an initialized ciphertext handle");
   return harness.fhevm.cleartextDb.readUint64({ euint64: handle });
@@ -98,6 +145,22 @@ async function readDirty(harness: Harness, address: Address) {
     return 0n;
   }
   return harness.fhevm.cleartextDb.readUint64({ euint64: handle });
+}
+
+async function readTotalSupply(harness: Harness) {
+  const handle = await harness.token.read.confidentialTotalSupply();
+  if (handle === zeroHash) {
+    return 0n;
+  }
+  return harness.fhevm.cleartextDb.readUint64({ euint64: handle });
+}
+
+async function totalDirty(harness: Harness, addresses: readonly Address[]) {
+  let total = 0n;
+  for (const address of new Set(addresses)) {
+    total += await readDirty(harness, address);
+  }
+  return total;
 }
 
 async function assertInvariants(
@@ -481,5 +544,201 @@ describe("NodaToken core invariants", () => {
     assert.ok(counts.overBalance > 0, "random mix must include over-balance transfers");
     assert.equal(await token.read.transferCount(), BigInt(RANDOM_STEPS));
     assert.equal(snapshot.totalDirty, expectedTotalDirty);
+  });
+
+  it("holds invariant 3 across randomized wallet states: only clean balance burns and pays out", async () => {
+    const harness = await deployHarness();
+    const { usdcMock, token, wallets } = harness;
+    const rate = await token.read.rate();
+    const quarantine = wallets.carol.account.address;
+    const stateWallets = [
+      wallets.alice,
+      wallets.bob,
+      wallets.exchange,
+      wallets.councilMembers[1],
+      wallets.councilMembers[2],
+      wallets.councilMembers[3],
+    ] as const;
+    const trackedAddresses = [...stateWallets.map((wallet) => wallet.account.address), quarantine];
+    const prng = createPrng(RANDOM_UNWRAP_SEED);
+
+    const states = stateWallets.map((wallet, index) => {
+      let balance: bigint;
+      let dirty: bigint;
+      if (index === 0) {
+        balance = 800n;
+        dirty = 0n;
+      } else if (index === 1) {
+        balance = 1_000n;
+        dirty = 1_000n;
+      } else if (index === 2) {
+        balance = 800n;
+        dirty = 300n;
+      } else {
+        balance = prng.nextBigInt(1n, 1_200n);
+        const mode = prng.nextInt(5);
+        if (mode === 0) {
+          dirty = 0n;
+        } else if (mode === 1) {
+          dirty = balance;
+        } else {
+          dirty = prng.nextBigInt(0n, balance);
+        }
+      }
+      return { wallet, address: wallet.account.address, balance, dirty };
+    });
+    assert.equal(states.length, RANDOM_UNWRAP_STATES);
+
+    for (const [index, state] of states.entries()) {
+      await wrapFor(harness, state.wallet, state.balance);
+      if (state.dirty > 0n) {
+        await setDirtyForTest(harness, state.wallet, state.dirty);
+      }
+      assert.equal(
+        await readBalance(harness, state.address),
+        state.balance,
+        `state=${index}: initial balance`,
+      );
+      assert.equal(
+        await readDirty(harness, state.address),
+        state.dirty,
+        `state=${index}: initial dirty`,
+      );
+    }
+
+    const initialTotalBalance = states.reduce((sum, state) => sum + state.balance, 0n);
+    const initialTotalDirty = states.reduce((sum, state) => sum + state.dirty, 0n);
+    const initialTotalClean = initialTotalBalance - initialTotalDirty;
+    const initialSupply = await readTotalSupply(harness);
+    const initialUnderlying = await usdcMock.read.balanceOf([token.address]);
+    assert.equal(initialSupply, initialTotalBalance);
+    assert.equal(initialUnderlying, initialTotalBalance * rate);
+    assert.equal(await totalDirty(harness, trackedAddresses), initialTotalDirty);
+
+    const probeModes = ["one", "clean", "cleanPlus", "balance", "overBalance", "random"] as const;
+    const seenRequestIds = new Set<string>();
+    let totalBurned = 0n;
+    let totalPaidUnderlying = 0n;
+
+    for (const [index, state] of states.entries()) {
+      const { wallet, address, balance, dirty } = state;
+      const initialClean = balance - dirty;
+      const label =
+        `seed=${RANDOM_UNWRAP_SEED} (0x${RANDOM_UNWRAP_SEED.toString(16)}) ` +
+        `state=${index} balance=${balance} dirty=${dirty}`;
+      try {
+        const selectedMode =
+          probeModes[(index + prng.nextInt(probeModes.length)) % probeModes.length];
+        assert.ok(selectedMode !== undefined);
+
+        let requested1: bigint;
+        if (initialClean === 0n || selectedMode === "one") {
+          requested1 = 1n;
+        } else if (selectedMode === "clean") {
+          requested1 = initialClean;
+        } else if (selectedMode === "cleanPlus") {
+          requested1 = initialClean + 1n;
+        } else if (selectedMode === "balance") {
+          requested1 = balance;
+        } else if (selectedMode === "overBalance") {
+          requested1 = balance + 10n;
+        } else {
+          requested1 = prng.nextBigInt(1n, balance + 20n);
+        }
+
+        const expectedBurn1 = requested1 <= initialClean ? requested1 : 0n;
+        const request1 = await requestUnwrap(harness, wallet, requested1);
+        assert.equal(seenRequestIds.has(request1), false, `${label}: duplicate probe 1 request id`);
+        seenRequestIds.add(request1);
+        assert.equal(
+          await readCleartext(harness, request1),
+          expectedBurn1,
+          `${label}: probe 1=${requested1} burn`,
+        );
+        const burn1 = await finalizeUnwrapRequest(harness, request1);
+        assert.equal(burn1, expectedBurn1, `${label}: probe 1=${requested1} finalize`);
+        assert.ok(burn1 <= initialClean, `${label}: probe 1 burn exceeds clean balance`);
+        assert.ok(burn1 * rate <= initialClean * rate, `${label}: probe 1 payout exceeds clean`);
+
+        const balanceAfter1 = balance - burn1;
+        const cleanAfter1 = balanceAfter1 - dirty;
+        assert.equal(
+          await readBalance(harness, address),
+          balanceAfter1,
+          `${label}: balance after probe 1`,
+        );
+        assert.equal(await readDirty(harness, address), dirty, `${label}: dirty after probe 1`);
+        assert.ok(dirty <= balanceAfter1, `${label}: dirty > balance after probe 1`);
+        assert.equal(
+          await usdcMock.read.balanceOf([address]),
+          burn1 * rate,
+          `${label}: probe 1 payout`,
+        );
+
+        const requested2 = cleanAfter1 > 0n ? cleanAfter1 : 1n;
+        const request2 = await requestUnwrap(harness, wallet, requested2);
+        assert.equal(seenRequestIds.has(request2), false, `${label}: duplicate probe 2 request id`);
+        seenRequestIds.add(request2);
+        assert.equal(
+          await readCleartext(harness, request2),
+          cleanAfter1,
+          `${label}: probe 2=${requested2} burn`,
+        );
+        const burn2 = await finalizeUnwrapRequest(harness, request2);
+        assert.equal(burn2, cleanAfter1, `${label}: probe 2=${requested2} finalize`);
+
+        const balanceAfter2 = balanceAfter1 - burn2;
+        assert.equal(
+          await readBalance(harness, address),
+          balanceAfter2,
+          `${label}: balance after probe 2`,
+        );
+        assert.equal(await readDirty(harness, address), dirty, `${label}: dirty after probe 2`);
+        assert.equal(balanceAfter2, dirty, `${label}: remaining balance must equal dirty`);
+        assert.equal(
+          burn1 + burn2,
+          initialClean,
+          `${label}: total burn must equal initial clean balance`,
+        );
+
+        totalBurned += burn1 + burn2;
+        totalPaidUnderlying += (burn1 + burn2) * rate;
+        assert.equal(
+          await usdcMock.read.balanceOf([address]),
+          (burn1 + burn2) * rate,
+          `${label}: cumulative underlying payout`,
+        );
+        assert.equal(
+          await readTotalSupply(harness),
+          initialSupply - totalBurned,
+          `${label}: total supply after probes`,
+        );
+        assert.equal(
+          await usdcMock.read.balanceOf([token.address]),
+          initialUnderlying - totalPaidUnderlying,
+          `${label}: wrapper underlying after probes`,
+        );
+        assert.equal(
+          await totalDirty(harness, trackedAddresses),
+          initialTotalDirty,
+          `${label}: dirty conservation`,
+        );
+        assert.equal(await token.read.pendingUnwrapCount(), 0n, `${label}: pending unwrap count`);
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        throw new Error(`randomized unwrap invariant failed at ${label}: ${reason}`, {
+          cause: error,
+        });
+      }
+    }
+
+    assert.equal(totalBurned, initialTotalClean, "total burned must equal total clean balance");
+    assert.equal(
+      totalPaidUnderlying,
+      initialTotalClean * rate,
+      "total underlying payout must equal clean balance * rate",
+    );
+    assert.equal(await token.read.pendingUnwrapCount(), 0n);
+    assert.equal(await totalDirty(harness, trackedAddresses), initialTotalDirty);
   });
 });
