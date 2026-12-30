@@ -40,7 +40,7 @@ Shared fixtures live in `test/helpers/`:
 
 ## NodaToken behavior
 
-`NodaToken` wraps `USDCMock` as a confidential token with a per-wallet encrypted dirty balance and a public transfer log. Transfers follow the dirty-first rule: taint leaves the sender before clean funds, self-transfers leave dirty unchanged, and burns are clamped to the clean balance. Every non-mint/non-burn transfer is logged through `Logged(transferId, from, to)` and readable with `getTransfer` / `lastOut` / `transferCount`.
+`NodaToken` wraps `USDCMock` as a confidential token with a per-wallet encrypted dirty balance and a public transfer log. Transfers follow the dirty-first rule: taint leaves the sender before clean funds, self-transfers leave dirty unchanged, and burns are clamped to the clean balance. Mints add clean balance only. Every non-mint/non-burn transfer is logged through `Logged(transferId, from, to)` and readable with `getTransfer` / `lastOut` / `transferCount`, including zero-amount, over-balance, and self-transfers with initialized zero handles when nothing moves.
 
 All four `confidentialTransferAndCall` / `confidentialTransferFromAndCall` overloads are intentionally disabled in the MVP and revert with `TransferAndCallDisabled()`: the inherited refund path can pull a recipient's pre-existing taint back to the sender under the dirty-first rule. Use `confidentialTransfer` or `confidentialTransferFrom` instead.
 

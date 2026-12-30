@@ -182,6 +182,12 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
 
         moved = super._update(from, to, amount);
 
+        // Defensive: every downstream FHE operation expects an initialized handle, even for zero moves.
+        if (!FHE.isInitialized(moved)) {
+            moved = FHE.asEuint64(0);
+            FHE.allowThis(moved);
+        }
+
         if (from != address(0) && to != address(0)) {
             euint64 fromDirty = _dirtyOf(from);
             euint64 dirtyMoved = FHE.min(moved, fromDirty);
