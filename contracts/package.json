@@ -9,6 +9,9 @@
   "scripts": {
     "build": "hardhat build",
     "test": "hardhat test",
+    "test:spike": "hardhat test test/spike/SpikeProbe.test.ts",
+    "lint": "prettier --check .",
+    "format": "prettier --write .",
     "clean": "hardhat clean",
     "node": "hardhat node",
     "typecheck": "hardhat build && tsc --noEmit"
@@ -20,6 +23,8 @@
     "@nomicfoundation/hardhat-toolbox-viem": "^5.0.7",
     "@types/node": "^22.0.0",
     "hardhat": "^3.25.0",
+    "prettier": "^3.10.3",
+    "prettier-plugin-solidity": "^2.5.0",
     "typescript": "^7.1.2",
     "viem": "^2.58.16"
   },

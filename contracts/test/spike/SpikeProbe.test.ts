@@ -18,7 +18,9 @@ describe("SpikeProbe", () => {
     assert.equal(await probe.read.decimals(), 6);
     assert.equal(await probe.read.rate(), 1n);
 
-    await underlying.write.mint([alice.account.address, WRAP_AMOUNT], { account: deployer.account });
+    await underlying.write.mint([alice.account.address, WRAP_AMOUNT], {
+      account: deployer.account,
+    });
     await underlying.write.approve([probeAddress, WRAP_AMOUNT], { account: alice.account });
     await probe.write.wrap([alice.account.address, WRAP_AMOUNT], { account: alice.account });
 
@@ -34,9 +36,12 @@ describe("SpikeProbe", () => {
       contractAddress: probeAddress,
       userAddress: alice.account.address,
     });
-    await probe.write.confidentialTransfer([bob.account.address, encryptedTransfer.externalEuint64, encryptedTransfer.inputProof], {
-      account: alice.account,
-    });
+    await probe.write.confidentialTransfer(
+      [bob.account.address, encryptedTransfer.externalEuint64, encryptedTransfer.inputProof],
+      {
+        account: alice.account,
+      },
+    );
 
     const aliceBalance = await fhevm.helpers.decryptUint64({
       euint64: await probe.read.confidentialBalanceOf([alice.account.address]),
@@ -61,7 +66,9 @@ describe("SpikeProbe", () => {
     const probe = await viem.deployContract("SpikeProbe", [underlying.address]);
     const probeAddress = probe.address;
 
-    await underlying.write.mint([alice.account.address, WRAP_AMOUNT], { account: deployer.account });
+    await underlying.write.mint([alice.account.address, WRAP_AMOUNT], {
+      account: deployer.account,
+    });
     await underlying.write.approve([probeAddress, WRAP_AMOUNT], { account: alice.account });
     await probe.write.wrap([alice.account.address, WRAP_AMOUNT], { account: alice.account });
 
@@ -70,9 +77,12 @@ describe("SpikeProbe", () => {
       contractAddress: probeAddress,
       userAddress: alice.account.address,
     });
-    await probe.write.seedDirty([alice.account.address, dirtySeed.externalEuint64, dirtySeed.inputProof], {
-      account: alice.account,
-    });
+    await probe.write.seedDirty(
+      [alice.account.address, dirtySeed.externalEuint64, dirtySeed.inputProof],
+      {
+        account: alice.account,
+      },
+    );
 
     const encryptedTransfer = await fhevm.helpers.encryptUint64({
       value: TRANSFER_AMOUNT,

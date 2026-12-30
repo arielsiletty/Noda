@@ -1,0 +1,10 @@
+node_modules/
+artifacts/
+cache/
+coverage/
+coverage.json
+types/
+typechain-types/
+ignition/deployments/
+package-lock.json
+.env.example

@@ -14,7 +14,9 @@ import {IERC20} from "@openzeppelin/contracts/interfaces/IERC20.sol";
 contract SpikeProbe is ERC7984ERC20Wrapper, ZamaBscConfig {
     mapping(address account => euint64) private _dirty;
 
-    constructor(IERC20 underlying_) ERC7984("Spike Noda", "spikeNODA", "") ERC7984ERC20Wrapper(underlying_) {}
+    constructor(
+        IERC20 underlying_
+    ) ERC7984("Spike Noda", "spikeNODA", "") ERC7984ERC20Wrapper(underlying_) {}
 
     /// @notice Returns the encrypted dirty amount stored for `account`.
     function dirtyOf(address account) external view returns (euint64) {
@@ -22,12 +24,20 @@ contract SpikeProbe is ERC7984ERC20Wrapper, ZamaBscConfig {
     }
 
     /// @notice Test-only helper to seed taint so the probe can exercise dirty-first transfers.
-    function seedDirty(address account, externalEuint64 encryptedDirty, bytes calldata inputProof) external {
+    function seedDirty(
+        address account,
+        externalEuint64 encryptedDirty,
+        bytes calldata inputProof
+    ) external {
         euint64 dirty = FHE.fromExternal(encryptedDirty, inputProof);
         _setDirty(account, dirty);
     }
 
-    function _update(address from, address to, euint64 amount) internal override returns (euint64 moved) {
+    function _update(
+        address from,
+        address to,
+        euint64 amount
+    ) internal override returns (euint64 moved) {
         moved = super._update(from, to, amount);
 
         if (from != address(0) && to != address(0)) {
