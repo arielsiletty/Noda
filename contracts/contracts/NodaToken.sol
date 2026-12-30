@@ -25,6 +25,18 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
     ///      entry points. Use {confidentialTransfer} or {confidentialTransferFrom} instead.
     error TransferAndCallDisabled();
 
+    /// @notice Thrown when a non-council address calls a council-only function.
+    error OnlyCouncil(address caller);
+
+    /// @notice Thrown when an unwrap request id has no pending request metadata.
+    error UnwrapNotFound(bytes32 unwrapRequestId);
+
+    /// @notice Thrown when finalizing an unwrap before its delay has elapsed.
+    error UnwrapNotYetFinalizable(uint256 availableAt);
+
+    /// @notice Thrown when finalizing an unwrap held by the council.
+    error UnwrapHeld(bytes32 unwrapRequestId);
+
     /// @notice Public metadata and encrypted handles for one logged transfer.
     /// @dev `amount` is the actually moved amount and `dirty` is the taint that left on this transfer.
     ///      Both are ciphertext handles; only public metadata is ever emitted in events.
@@ -51,14 +63,37 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
     /// @notice Monotonic id of the latest logged transfer (ids start at 1; 0 means none).
     uint64 public transferCount;
 
+    /// @notice Number of pending unwrap requests that have not been finalized yet.
+    uint256 public pendingUnwrapCount;
+
     /// @dev Encrypted portion of each account's balance that is linked to reported stolen funds.
     mapping(address account => euint64) private _dirty;
 
     /// @dev Transfers indexed by their monotonic id.
     mapping(uint64 transferId => Transfer) private _transfers;
 
+    /// @dev Block timestamp when an unwrap request was created (zero means not pending).
+    mapping(bytes32 unwrapRequestId => uint64 requestedAt) private _unwrapRequestedAt;
+
+    /// @dev Whether the council has put an unwrap request on hold.
+    mapping(bytes32 unwrapRequestId => bool held) private _heldUnwraps;
+
     /// @notice Emitted once for every logged non-mint/non-burn transfer.
     event Logged(uint64 indexed transferId, address indexed from, address indexed to);
+
+    /// @notice Emitted when the council places a pending unwrap request on hold.
+    event UnwrapHeldByCouncil(bytes32 indexed unwrapRequestId);
+
+    /// @notice Emitted when the council releases a held unwrap request.
+    event UnwrapReleasedByCouncil(bytes32 indexed unwrapRequestId);
+
+    /// @dev Restricts a function to the council address fixed at deployment.
+    modifier onlyCouncil() {
+        if (msg.sender != council) {
+            revert OnlyCouncil(msg.sender);
+        }
+        _;
+    }
 
     constructor(
         IERC20 underlying_,
@@ -200,6 +235,65 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
 
             _log(from, to, moved, dirtyMoved);
         }
+    }
+
+    /// @dev Records the request timestamp and increments the pending counter for every unwrap request.
+    function _unwrap(
+        address from,
+        address to,
+        euint64 amount
+    ) internal override returns (bytes32 unwrapRequestId) {
+        unwrapRequestId = super._unwrap(from, to, amount);
+        _unwrapRequestedAt[unwrapRequestId] = uint64(block.timestamp);
+        pendingUnwrapCount += 1;
+    }
+
+    /// @notice Finalizes a matured, non-held unwrap request and pays underlying tokens to its receiver.
+    /// @dev Clears wrapper-side metadata before calling the inherited finalizer so reentrancy sees
+    ///      {UnwrapNotFound}. Reverts if the request is unknown, still inside the delay, or held.
+    function finalizeUnwrap(
+        bytes32 unwrapRequestId,
+        uint64 unwrapAmountCleartext,
+        bytes calldata decryptionProof
+    ) public override {
+        uint64 requestedAt = _unwrapRequestedAt[unwrapRequestId];
+        if (requestedAt == 0) {
+            revert UnwrapNotFound(unwrapRequestId);
+        }
+
+        uint256 availableAt = uint256(requestedAt) + unwrapDelay;
+        if (block.timestamp < availableAt) {
+            revert UnwrapNotYetFinalizable(availableAt);
+        }
+        if (_heldUnwraps[unwrapRequestId]) {
+            revert UnwrapHeld(unwrapRequestId);
+        }
+
+        delete _unwrapRequestedAt[unwrapRequestId];
+        delete _heldUnwraps[unwrapRequestId];
+        pendingUnwrapCount -= 1;
+
+        super.finalizeUnwrap(unwrapRequestId, unwrapAmountCleartext, decryptionProof);
+    }
+
+    /// @notice Places a pending unwrap request on hold so it cannot be finalized.
+    /// @dev Only callable by the council. Reverts for unknown or already finalized requests.
+    function holdUnwrap(bytes32 unwrapRequestId) external onlyCouncil {
+        if (_unwrapRequestedAt[unwrapRequestId] == 0) {
+            revert UnwrapNotFound(unwrapRequestId);
+        }
+        _heldUnwraps[unwrapRequestId] = true;
+        emit UnwrapHeldByCouncil(unwrapRequestId);
+    }
+
+    /// @notice Releases a held unwrap request so it can be finalized once its delay has elapsed.
+    /// @dev Only callable by the council. Reverts for unknown or already finalized requests.
+    function releaseUnwrap(bytes32 unwrapRequestId) external onlyCouncil {
+        if (_unwrapRequestedAt[unwrapRequestId] == 0) {
+            revert UnwrapNotFound(unwrapRequestId);
+        }
+        delete _heldUnwraps[unwrapRequestId];
+        emit UnwrapReleasedByCouncil(unwrapRequestId);
     }
 
     /// @notice Disabled in the MVP: use {confidentialTransfer} instead.
