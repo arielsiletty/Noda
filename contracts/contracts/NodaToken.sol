@@ -318,6 +318,11 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
         FHE.allowThis(debt);
     }
 
+    /// @dev Reads `account`'s debt handle for `caseId` without initializing storage or changing ACL state.
+    function _readDebt(uint256 caseId, address account) internal view returns (euint64) {
+        return _debt[caseId][account];
+    }
+
     /// @dev Stores `account`'s encrypted debt for `caseId` and grants this contract ACL access.
     function _setDebt(uint256 caseId, address account, euint64 value) internal {
         _debt[caseId][account] = value;

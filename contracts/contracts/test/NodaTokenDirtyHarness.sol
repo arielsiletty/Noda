@@ -49,4 +49,56 @@ contract NodaTokenDirtyHarness is NodaToken {
     function markCaseTraced(uint256 caseId) external {
         cases[caseId].traced = true;
     }
+
+    /// @notice Calls the internal lazy-initializing debt helper for `caseId` and `account`.
+    function debtOf(uint256 caseId, address account) external returns (euint64) {
+        return _debtOf(caseId, account);
+    }
+
+    /// @notice Imports an encrypted value and adds it through the internal debt helper.
+    function addDebt(
+        uint256 caseId,
+        address account,
+        externalEuint64 encryptedValue,
+        bytes calldata inputProof
+    ) external {
+        euint64 value = FHE.fromExternal(encryptedValue, inputProof);
+        _addDebt(caseId, account, value);
+    }
+
+    /// @notice Imports an encrypted value and subtracts it through the internal debt helper.
+    function subDebt(
+        uint256 caseId,
+        address account,
+        externalEuint64 encryptedValue,
+        bytes calldata inputProof
+    ) external {
+        euint64 value = FHE.fromExternal(encryptedValue, inputProof);
+        _subDebt(caseId, account, value);
+    }
+
+    /// @notice Imports an encrypted value and calls the shared `_apply` primitive.
+    function applyTaint(
+        uint256 caseId,
+        address account,
+        externalEuint64 encryptedValue,
+        bytes calldata inputProof,
+        uint64 viaTx
+    ) external {
+        euint64 value = FHE.fromExternal(encryptedValue, inputProof);
+        _apply(caseId, account, value, viaTx);
+    }
+
+    /// @notice Reports whether `who` holds ACL access to `account`'s debt handle for `caseId`.
+    function isDebtAllowedFor(
+        uint256 caseId,
+        address account,
+        address who
+    ) external view returns (bool) {
+        euint64 value = _readDebt(caseId, account);
+        if (!FHE.isInitialized(value)) {
+            return false;
+        }
+        return FHE.isAllowed(value, who);
+    }
 }
