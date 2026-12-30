@@ -38,6 +38,12 @@ Shared fixtures live in `test/helpers/`:
 - `encryption.ts` — typed wrappers around `fhevm.helpers.encryptUint64`, `decryptUint64`, and `decryptBool`.
 - `deploy.ts` — deterministic deployment helpers, starting with `USDCMock` (`deployUSDCMock` / `deployFoundation`).
 
+## NodaToken behavior
+
+`NodaToken` wraps `USDCMock` as a confidential token with a per-wallet encrypted dirty balance and a public transfer log. Transfers follow the dirty-first rule: taint leaves the sender before clean funds, self-transfers leave dirty unchanged, and burns are clamped to the clean balance. Every non-mint/non-burn transfer is logged through `Logged(transferId, from, to)` and readable with `getTransfer` / `lastOut` / `transferCount`.
+
+All four `confidentialTransferAndCall` / `confidentialTransferFromAndCall` overloads are intentionally disabled in the MVP and revert with `TransferAndCallDisabled()`: the inherited refund path can pull a recipient's pre-existing taint back to the sender under the dirty-first rule. Use `confidentialTransfer` or `confidentialTransferFrom` instead.
+
 ## Environment
 
 Copy `.env.example` to `.env` and set `BSC_TESTNET_RPC_URL`. Never commit `.env` or private keys. Prefer the Hardhat keystore for `BSC_TESTNET_PRIVATE_KEY`:
