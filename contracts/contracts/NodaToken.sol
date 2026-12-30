@@ -28,6 +28,18 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
     /// @notice Thrown when a non-council address calls a council-only function.
     error OnlyCouncil(address caller);
 
+    /// @notice Thrown when opening a case on a transfer id that does not exist.
+    error UnknownTransfer(uint64 originTx);
+
+    /// @notice Thrown when opening a second case on the same origin transfer.
+    error CaseAlreadyOpen(uint64 originTx);
+
+    /// @notice Thrown when clearing a case that is inactive or does not exist.
+    error CaseNotActive(uint256 caseId);
+
+    /// @notice Thrown when clearing a case after tracing has started.
+    error CaseAlreadyTraced(uint256 caseId);
+
     /// @notice Thrown when an unwrap request id has no pending request metadata.
     error UnwrapNotFound(bytes32 unwrapRequestId);
 
@@ -48,6 +60,16 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
         uint64 prevOut;
     }
 
+    /// @notice Public metadata for a reported case.
+    /// @dev `openedAtTx` snapshots `transferCount` when the case opens, and `traced` becomes true once
+    ///      tracing has started for the case.
+    struct Case {
+        uint64 originTx;
+        uint64 openedAtTx;
+        bool active;
+        bool traced;
+    }
+
     /// @notice Address of the council contract authorized to open and clear cases.
     address public immutable council;
 
@@ -66,8 +88,23 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
     /// @notice Number of pending unwrap requests that have not been finalized yet.
     uint256 public pendingUnwrapCount;
 
+    /// @notice Number of cases opened so far (case ids start at 1).
+    uint256 public caseCount;
+
+    /// @notice Public case metadata indexed by monotonic case id.
+    mapping(uint256 caseId => Case) public cases;
+
+    /// @notice Case id opened on each origin transfer id (0 means no case).
+    mapping(uint64 originTx => uint256 caseId) public caseOfOriginTx;
+
+    /// @notice Last outgoing transfer processed for an account in a case (0 means not on the trace).
+    mapping(uint256 caseId => mapping(address account => uint64)) public cursor;
+
     /// @dev Encrypted portion of each account's balance that is linked to reported stolen funds.
     mapping(address account => euint64) private _dirty;
+
+    /// @dev Unapplied taint per case and account that tracing can propagate later.
+    mapping(uint256 caseId => mapping(address account => euint64)) private _debt;
 
     /// @dev Transfers indexed by their monotonic id.
     mapping(uint64 transferId => Transfer) private _transfers;
@@ -80,6 +117,15 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
 
     /// @notice Emitted once for every logged non-mint/non-burn transfer.
     event Logged(uint64 indexed transferId, address indexed from, address indexed to);
+
+    /// @notice Emitted when the council opens a case on an origin transfer.
+    event CaseOpened(uint256 indexed caseId, uint64 indexed originTx);
+
+    /// @notice Emitted when the council clears an active, untraced case.
+    event CaseCleared(uint256 indexed caseId);
+
+    /// @notice Emitted when taint is applied to an account for a case.
+    event Applied(uint256 indexed caseId, address indexed account, uint64 indexed viaTx);
 
     /// @notice Emitted when a wallet returns its dirty balance to the quarantine address.
     event DirtyReturned(
@@ -152,6 +198,73 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
         );
     }
 
+    /// @notice Returns public metadata for `caseId`; an unknown case returns all zero values.
+    function getCase(
+        uint256 caseId
+    ) external view returns (uint64 originTx, uint64 openedAtTx, bool active, bool traced) {
+        Case storage kase = cases[caseId];
+        return (kase.originTx, kase.openedAtTx, kase.active, kase.traced);
+    }
+
+    /// @notice Returns whether `caseId` is currently active (false for unknown or cleared cases).
+    function isCaseActive(uint256 caseId) external view returns (bool) {
+        return cases[caseId].active;
+    }
+
+    /// @notice Returns the raw ciphertext handle of `account`'s unapplied taint debt for `caseId`.
+    /// @dev A zero handle means no debt was ever recorded for that case/account pair. The handle never
+    ///      grants decryption rights to any account.
+    function debtHandleOf(uint256 caseId, address account) external view returns (bytes32) {
+        return euint64.unwrap(_debt[caseId][account]);
+    }
+
+    /// @notice Opens a case on a logged transfer and applies its direct taint effect.
+    /// @dev Council-only. The origin transfer must exist and must not already have a case. The case
+    ///      snapshots the current `transferCount` in `openedAtTx`, applies the origin amount to the
+    ///      recipient through {_apply}, and emits {Applied} before {CaseOpened}. A zero-amount origin
+    ///      transfer is allowed and applies zero taint.
+    /// @return caseId The monotonic id assigned to the new case.
+    function openCase(uint64 originTx) external onlyCouncil returns (uint256 caseId) {
+        if (originTx == 0 || originTx > transferCount) {
+            revert UnknownTransfer(originTx);
+        }
+        if (caseOfOriginTx[originTx] != 0) {
+            revert CaseAlreadyOpen(originTx);
+        }
+
+        caseId = ++caseCount;
+        cases[caseId] = Case({
+            originTx: originTx,
+            openedAtTx: transferCount,
+            active: true,
+            traced: false
+        });
+        caseOfOriginTx[originTx] = caseId;
+
+        Transfer storage origin = _transfers[originTx];
+        _apply(caseId, origin.to, origin.amount, originTx);
+
+        emit CaseOpened(caseId, originTx);
+    }
+
+    /// @notice Clears an active case before any tracing has started.
+    /// @dev Council-only. MVP limitation: clearing only flips `active` to false. Dirty balances and
+    ///      unapplied debts already recorded for the case remain encrypted and mixed with any other
+    ///      cases affecting the same accounts, so clearing does not undo applied taint. Cases that
+    ///      have already been traced cannot be cleared (`CaseAlreadyTraced`).
+    function clearCase(uint256 caseId) external onlyCouncil {
+        Case storage kase = cases[caseId];
+        if (!kase.active) {
+            revert CaseNotActive(caseId);
+        }
+        if (kase.traced) {
+            revert CaseAlreadyTraced(caseId);
+        }
+
+        kase.active = false;
+        emit CaseCleared(caseId);
+    }
+
     /// @notice Sends the caller's entire encrypted dirty balance to the quarantine address.
     /// @dev A caller whose dirty handle was never initialized (a never-tainted clean wallet) is a silent
     ///      no-op returning `0`: no transfer, no log entry, and no event. Once the dirty handle exists it is
@@ -192,6 +305,54 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
     /// @dev Reads `account`'s dirty handle without initializing storage or changing ACL state.
     function _readDirty(address account) internal view returns (euint64) {
         return _dirty[account];
+    }
+
+    /// @dev Returns `account`'s encrypted debt for `caseId`, lazily initializing it to encrypted zero.
+    ///      Only this contract receives ACL access to the stored handle.
+    function _debtOf(uint256 caseId, address account) internal returns (euint64 debt) {
+        debt = _debt[caseId][account];
+        if (!FHE.isInitialized(debt)) {
+            debt = FHE.asEuint64(0);
+            _debt[caseId][account] = debt;
+        }
+        FHE.allowThis(debt);
+    }
+
+    /// @dev Stores `account`'s encrypted debt for `caseId` and grants this contract ACL access.
+    function _setDebt(uint256 caseId, address account, euint64 value) internal {
+        _debt[caseId][account] = value;
+        FHE.allowThis(value);
+    }
+
+    /// @dev Adds `value` to `account`'s encrypted debt for `caseId`.
+    function _addDebt(uint256 caseId, address account, euint64 value) internal {
+        _setDebt(caseId, account, FHE.add(_debtOf(caseId, account), value));
+    }
+
+    /// @dev Subtracts `value` from `account`'s encrypted debt for `caseId`; callers guarantee
+    ///      `value <= debt` (for example via `FHE.min`).
+    function _subDebt(uint256 caseId, address account, euint64 value) internal {
+        _setDebt(caseId, account, FHE.sub(_debtOf(caseId, account), value));
+    }
+
+    /// @dev Applies up to `value` of taint to `account` for `caseId`. The portion covered by the
+    ///      account's clean balance is added to its dirty balance; the remainder is recorded as debt.
+    ///      The account's trace cursor is seeded with `viaTx` only on first entry. Emits {Applied}.
+    function _apply(uint256 caseId, address account, euint64 value, uint64 viaTx) internal {
+        euint64 currentDirty = _dirtyOf(account);
+        euint64 clean = FHE.sub(confidentialBalanceOf(account), currentDirty);
+        euint64 hit = FHE.min(value, clean);
+        euint64 newDirty = FHE.add(currentDirty, hit);
+        euint64 remainder = FHE.sub(value, hit);
+
+        _setDirty(account, newDirty);
+        _addDebt(caseId, account, remainder);
+
+        if (cursor[caseId][account] == 0) {
+            cursor[caseId][account] = viaTx;
+        }
+
+        emit Applied(caseId, account, viaTx);
     }
 
     /// @dev Appends a non-mint/non-burn transfer to the public log and sender's outgoing chain.

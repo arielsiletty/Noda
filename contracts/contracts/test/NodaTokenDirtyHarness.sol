@@ -44,4 +44,9 @@ contract NodaTokenDirtyHarness is NodaToken {
         }
         return FHE.isAllowed(value, who);
     }
+
+    /// @notice Marks a case as traced to test `clearCase`'s MVP guard before Task 05 adds `trace`.
+    function markCaseTraced(uint256 caseId) external {
+        cases[caseId].traced = true;
+    }
 }
