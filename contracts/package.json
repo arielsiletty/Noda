@@ -10,6 +10,7 @@
     "build": "hardhat build",
     "test": "hardhat test",
     "test:spike": "hardhat test test/spike/SpikeProbe.test.ts",
+    "bench": "hardhat test test/NodaToken.benchmarks.test.ts",
     "lint": "prettier --check .",
     "format": "prettier --write .",
     "clean": "hardhat clean",
