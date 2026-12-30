@@ -42,6 +42,8 @@ Shared fixtures live in `test/helpers/`:
 
 `NodaToken` wraps `USDCMock` as a confidential token with a per-wallet encrypted dirty balance and a public transfer log. Transfers follow the dirty-first rule: taint leaves the sender before clean funds, self-transfers leave dirty unchanged, and burns are clamped to the clean balance. Mints add clean balance only. Every non-mint/non-burn transfer is logged through `Logged(transferId, from, to)` and readable with `getTransfer` / `lastOut` / `transferCount`, including zero-amount, over-balance, and self-transfers with initialized zero handles when nothing moves.
 
+`wrap(to, amount)` pulls USDCMock from the caller at a 1:1 rate (`rate() == 1`, `decimals() == 6`), mints the confidential balance to the chosen `to`, and emits `ConfidentialTransfer` from the zero address without writing a transfer log entry. The recipient is the only party with persistent decrypt access to the minted balance handle. Missing or insufficient approvals and over-balance wraps revert with USDCMock's own ERC20 errors (bubbled by `SafeERC20`). Wrapped balances start clean; verifying that through the internal dirty state requires the test-only `NodaTokenDirtyHarness` until the Task 03 unwrap path exists.
+
 All four `confidentialTransferAndCall` / `confidentialTransferFromAndCall` overloads are intentionally disabled in the MVP and revert with `TransferAndCallDisabled()`: the inherited refund path can pull a recipient's pre-existing taint back to the sender under the dirty-first rule. Use `confidentialTransfer` or `confidentialTransferFrom` instead.
 
 ## Environment
