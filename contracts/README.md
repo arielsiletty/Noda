@@ -17,16 +17,18 @@ The project pins `@fhevm/solidity` `0.14.9` and `@openzeppelin/confidential-cont
 
 ## Scripts
 
-| Script               | Command                                      | Purpose                                                               |
-| -------------------- | -------------------------------------------- | --------------------------------------------------------------------- |
-| `npm run build`      | `hardhat build`                              | Compile the Solidity contracts.                                       |
-| `npm test`           | `hardhat test`                               | Run the full Hardhat test suite.                                      |
-| `npm run test:spike` | `hardhat test test/spike/SpikeProbe.test.ts` | Run only the FHEVM compatibility spike tests.                         |
-| `npm run lint`       | `prettier --check .`                         | Check Solidity, TypeScript, JSON, Markdown, and YAML formatting.      |
-| `npm run format`     | `prettier --write .`                         | Format the workspace with Prettier (with `prettier-plugin-solidity`). |
-| `npm run clean`      | `hardhat clean`                              | Remove build artifacts and cache.                                     |
-| `npm run node`       | `hardhat node`                               | Start the local development node on chain ID 31337.                   |
-| `npm run typecheck`  | `hardhat build && tsc --noEmit`              | Typecheck the TypeScript config, scripts, and tests.                  |
+| Script                 | Command                                                                      | Purpose                                                               |
+| ---------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `npm run build`        | `hardhat build`                                                              | Compile the Solidity contracts.                                       |
+| `npm test`             | `hardhat test`                                                               | Run the full Hardhat test suite.                                      |
+| `npm run test:spike`   | `hardhat test test/spike/SpikeProbe.test.ts`                                 | Run only the FHEVM compatibility spike tests.                         |
+| `npm run lint`         | `prettier --check .`                                                         | Check Solidity, TypeScript, JSON, Markdown, and YAML formatting.      |
+| `npm run format`       | `prettier --write .`                                                         | Format the workspace with Prettier (with `prettier-plugin-solidity`). |
+| `npm run clean`        | `hardhat clean`                                                              | Remove build artifacts and cache.                                     |
+| `npm run node`         | `hardhat node`                                                               | Start the local development node on chain ID 31337.                   |
+| `npm run deploy:local` | `hardhat ignition deploy ignition/modules/Foundation.ts --network localhost` | Deploy `USDCMock` and `SpikeProbe` to the local node.                 |
+| `npm run smoke:local`  | `hardhat run scripts/smoke.ts`                                               | Read the local deployment addresses and check the deployed contracts. |
+| `npm run typecheck`    | `hardhat build && tsc --noEmit`                                              | Typecheck the TypeScript config, scripts, and tests.                  |
 
 ## Test helpers
 
@@ -48,6 +50,31 @@ npx hardhat keystore set BSC_TESTNET_PRIVATE_KEY
 
 - `localhost`: local Hardhat node, chain ID `31337`.
 - `bscTestnet`: BNB Smart Chain testnet, chain ID `97`. Provide `BSC_TESTNET_RPC_URL` and `BSC_TESTNET_PRIVATE_KEY` through the Hardhat keystore or environment variables (`npx hardhat keystore set ...`). Secrets must never be committed.
+
+## Local node and Ignition deployment
+
+Use two terminals from `contracts/` to smoke-test the deployment path on chain ID `31337`:
+
+```sh
+# Terminal 1: start the local node (leave it running)
+npx hardhat node
+```
+
+The FHEVM plugin prepares the cleartext mock stack before the node starts accepting requests and prints a line like `fhevm: cleartext FHEVM stack on 'node' (chainId 31337) ... verified`. Add `-vvv` to list the mock contract addresses.
+
+```sh
+# Terminal 2: deploy USDCMock and SpikeProbe, then verify the deployment
+npx hardhat ignition deploy ignition/modules/Foundation.ts --network localhost
+npx hardhat run scripts/smoke.ts
+```
+
+`npm run deploy:local` and `npm run smoke:local` are aliases for the two commands above. Ignition writes the deployment output to `ignition/deployments/chain-31337/deployed_addresses.json` (ignored by git). The smoke script reads `FoundationModule#USDCMock` and `FoundationModule#SpikeProbe` from that file, checks chain ID `31337`, calls read functions on both contracts, and verifies the probe's FHEVM coprocessor configuration against the local mock stack.
+
+To redeploy from scratch on the same node, pass `--reset`:
+
+```sh
+npx hardhat ignition deploy ignition/modules/Foundation.ts --network localhost --reset
+```
 
 ## CI
 

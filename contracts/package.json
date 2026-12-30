@@ -14,6 +14,8 @@
     "format": "prettier --write .",
     "clean": "hardhat clean",
     "node": "hardhat node",
+    "deploy:local": "hardhat ignition deploy ignition/modules/Foundation.ts --network localhost",
+    "smoke:local": "hardhat run scripts/smoke.ts",
     "typecheck": "hardhat build && tsc --noEmit"
   },
   "devDependencies": {
