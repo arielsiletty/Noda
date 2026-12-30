@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { network } from "hardhat";
+
+import { createFhevmFixture } from "../helpers/fhevmFixture.js";
 
 const WRAP_AMOUNT = 1_000_000n;
 const DIRTY_SEED = 400_000n;
@@ -8,8 +9,8 @@ const TRANSFER_AMOUNT = 300_000n;
 
 describe("SpikeProbe", () => {
   it("wraps and transfers encrypted balances", async () => {
-    const { viem, fhevm } = await network.create();
-    const [deployer, alice, bob] = await viem.getWalletClients();
+    const { viem, fhevm, wallets } = await createFhevmFixture();
+    const { deployer, alice, bob } = wallets;
 
     const underlying = await viem.deployContract("SpikeUnderlying");
     const probe = await viem.deployContract("SpikeProbe", [underlying.address]);
@@ -59,8 +60,8 @@ describe("SpikeProbe", () => {
   });
 
   it("moves dirty balance first and stores expected dirty cleartext", async () => {
-    const { viem, fhevm } = await network.create();
-    const [deployer, alice, bob] = await viem.getWalletClients();
+    const { viem, fhevm, wallets } = await createFhevmFixture();
+    const { deployer, alice, bob } = wallets;
 
     const underlying = await viem.deployContract("SpikeUnderlying");
     const probe = await viem.deployContract("SpikeProbe", [underlying.address]);

@@ -34,7 +34,7 @@ The project pins `@fhevm/solidity` `0.14.9` and `@openzeppelin/confidential-cont
 
 Shared fixtures live in `test/helpers/`:
 
-- `fhevmFixture.ts` — creates a fresh `network.create()` connection with named wallets (`deployer`, `alice`, `bob`, `carol`, five `councilMembers`, `exchange`) and a viem public client.
+- `fhevmFixture.ts` — creates a fresh `network.create()` connection with named wallets (`deployer`, `alice`, `bob`, `carol`, five `councilMembers`, `exchange`) and a viem public client; it also syncs the next block timestamp to wall-clock time when the isolated chain clock lags so FHEVM mock decryption permits remain valid during long test runs.
 - `encryption.ts` — typed wrappers around `fhevm.helpers.encryptUint64`, `decryptUint64`, and `decryptBool`.
 - `deploy.ts` — deterministic deployment helpers, starting with `USDCMock` (`deployUSDCMock` / `deployFoundation`).
 
@@ -45,6 +45,8 @@ Shared fixtures live in `test/helpers/`:
 `wrap(to, amount)` pulls USDCMock from the caller at a 1:1 rate (`rate() == 1`, `decimals() == 6`), mints the confidential balance to the chosen `to`, and emits `ConfidentialTransfer` from the zero address without writing a transfer log entry. The recipient is the only party with persistent decrypt access to the minted balance handle. Missing or insufficient approvals and over-balance wraps revert with USDCMock's own ERC20 errors (bubbled by `SafeERC20`). Wrapped balances start clean; verifying that through the internal dirty state requires the test-only `NodaTokenDirtyHarness` until the Task 03 unwrap path exists.
 
 All four `confidentialTransferAndCall` / `confidentialTransferFromAndCall` overloads are intentionally disabled in the MVP and revert with `TransferAndCallDisabled()`: the inherited refund path can pull a recipient's pre-existing taint back to the sender under the dirty-first rule. Use `confidentialTransfer` or `confidentialTransferFrom` instead.
+
+`test/NodaToken.invariants.test.ts` checks the core invariants (`dirty <= balance` for every wallet and transfer-only taint conservation) across deterministic split, mixing, back-and-forth, zero/self/over-balance scenarios and a seeded 100-step randomized sequence over five wallets. Taint is seeded through the test-only `NodaTokenDirtyHarness` until Task 04 provides real case flows.
 
 ## Environment
 

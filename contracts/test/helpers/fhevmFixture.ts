@@ -50,5 +50,21 @@ export async function createFhevmFixture(): Promise<FhevmFixture> {
   };
   const publicClient = await viem.getPublicClient();
 
+  // Isolated Hardhat chains start from the process initial date. On a long test run the chain clock can
+  // fall behind wall-clock time, while the FHEVM mock signs decryption permits starting at wall-clock
+  // time. Sync the next block to wall-clock time when needed so later decrypts do not reject permits.
+  const latestBlock = await publicClient.getBlock();
+  const wallClockTimestamp = BigInt(Math.floor(Date.now() / 1000));
+  if (latestBlock.timestamp < wallClockTimestamp) {
+    const request = publicClient.request as unknown as (args: {
+      method: string;
+      params?: unknown[];
+    }) => Promise<unknown>;
+    await request({
+      method: "evm_setNextBlockTimestamp",
+      params: [Number(wallClockTimestamp)],
+    });
+  }
+
   return { viem, fhevm, wallets, publicClient };
 }
