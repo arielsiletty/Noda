@@ -40,6 +40,18 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
     /// @notice Thrown when clearing a case after tracing has started.
     error CaseAlreadyTraced(uint256 caseId);
 
+    /// @notice Thrown when tracing a transfer whose sender is not on the case's trace yet.
+    error AddressNotOnTrace(uint256 caseId, address account);
+
+    /// @notice Thrown when tracing a transfer id that is not after the sender's current cursor.
+    error TraceOutOfOrder(uint64 txId, uint64 senderCursor);
+
+    /// @notice Thrown when tracing a transfer while an earlier outgoing transfer from the same sender is unprocessed.
+    error TransferSkipped(uint64 txId, uint64 senderCursor);
+
+    /// @notice Thrown when tracing a transfer logged at or after the case was opened.
+    error TransferAfterCaseOpen(uint64 txId, uint64 openedAtTx);
+
     /// @notice Thrown when an unwrap request id has no pending request metadata.
     error UnwrapNotFound(bytes32 unwrapRequestId);
 
@@ -126,6 +138,9 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
 
     /// @notice Emitted when taint is applied to an account for a case.
     event Applied(uint256 indexed caseId, address indexed account, uint64 indexed viaTx);
+
+    /// @notice Emitted when a keeper traces a logged transfer for an active case.
+    event Traced(uint256 indexed caseId, uint64 indexed txId);
 
     /// @notice Emitted when a wallet returns its dirty balance to the quarantine address.
     event DirtyReturned(
@@ -263,6 +278,55 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
 
         kase.active = false;
         emit CaseCleared(caseId);
+    }
+
+    /// @notice Traces one outgoing transfer for an active case, propagating unapplied taint to its recipient.
+    /// @dev Permissionless: any caller can act as a keeper and pays gas. Transfers must be traced strictly in
+    ///      order along each sender's outgoing chain using the public `cursor` and `prevOut` links, and only
+    ///      pre-open transfers (`txId < openedAtTx`) are eligible. The encrypted move amount is
+    ///      `min(t.amount, debt[caseId][from])`; no caller receives ACL access to any ciphertext. Marks the
+    ///      case `traced` (blocking MVP clearing) and emits {Applied} via {_apply} before {Traced}.
+    function trace(uint256 caseId, uint64 txId) external {
+        Case storage kase = cases[caseId];
+        if (!kase.active) {
+            revert CaseNotActive(caseId);
+        }
+        if (txId == 0 || txId > transferCount) {
+            revert UnknownTransfer(txId);
+        }
+
+        Transfer storage t = _transfers[txId];
+        uint64 senderCursor = cursor[caseId][t.from];
+        if (senderCursor == 0) {
+            revert AddressNotOnTrace(caseId, t.from);
+        }
+        if (txId <= senderCursor) {
+            revert TraceOutOfOrder(txId, senderCursor);
+        }
+        if (t.prevOut > senderCursor) {
+            revert TransferSkipped(txId, senderCursor);
+        }
+        if (txId >= kase.openedAtTx) {
+            revert TransferAfterCaseOpen(txId, kase.openedAtTx);
+        }
+
+        kase.traced = true;
+
+        euint64 debt = _debtOf(caseId, t.from);
+        euint64 move = FHE.min(t.amount, debt);
+        _subDebt(caseId, t.from, move);
+        cursor[caseId][t.from] = txId;
+
+        euint64 previous = t.dirty;
+        if (!FHE.isInitialized(previous)) {
+            previous = FHE.asEuint64(0);
+        }
+        t.dirty = FHE.add(previous, move);
+        FHE.allowThis(t.dirty);
+
+        _apply(caseId, t.to, move, txId);
+
+        emit Traced(caseId, txId);
     }
 
     /// @notice Sends the caller's entire encrypted dirty balance to the quarantine address.
