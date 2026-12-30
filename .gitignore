@@ -38,5 +38,6 @@ pnpm-debug.log*
 !.vscode/extensions.json
 
 # Local planning and internal documents (never published)
+/AGENTS.md
 /docs/
 /PRD.md
