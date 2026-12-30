@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+out/
+.next/
+next-env.d.ts
+
+# Hardhat
+artifacts/
+cache/
+coverage/
+coverage.json
+types/
+typechain-types/
+ignition/deployments/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.keystore/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Editors and operating systems
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Local planning and internal documents (never published)
+/docs/
+/PRD.md
