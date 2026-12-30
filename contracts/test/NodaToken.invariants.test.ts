@@ -742,3 +742,328 @@ describe("NodaToken core invariants", () => {
     assert.equal(await totalDirty(harness, trackedAddresses), initialTotalDirty);
   });
 });
+
+async function deployCaseToken() {
+  const fixture = await createFhevmFixture();
+  const { viem, wallets } = fixture;
+  const usdcMock = await deployUSDCMock(viem, { account: wallets.deployer });
+  const token = await viem.deployContract(
+    "NodaToken",
+    [
+      usdcMock.address,
+      wallets.councilMembers[0].account.address,
+      wallets.exchange.account.address,
+      UNWRAP_DELAY,
+    ],
+    { client: { wallet: wallets.deployer } },
+  );
+
+  return { ...fixture, usdcMock, token, council: wallets.councilMembers[0] };
+}
+
+type CaseHarness = Awaited<ReturnType<typeof deployCaseToken>>;
+type CaseWallet = CaseHarness["wallets"]["alice"];
+
+async function caseWrapFor(harness: CaseHarness, wallet: CaseWallet, amount: bigint) {
+  const { usdcMock, token, wallets } = harness;
+  await usdcMock.write.mint([wallet.account.address, amount], {
+    account: wallets.deployer.account,
+  });
+  await usdcMock.write.approve([token.address, amount], { account: wallet.account });
+  await token.write.wrap([wallet.account.address, amount], { account: wallet.account });
+}
+
+async function caseTransfer(harness: CaseHarness, sender: CaseWallet, to: Address, amount: bigint) {
+  const { fhevm, token } = harness;
+  const input = await encryptUint64(fhevm, {
+    value: amount,
+    contractAddress: token.address,
+    userAddress: sender.account.address,
+  });
+  await token.write.confidentialTransfer([to, input.externalEuint64, input.inputProof], {
+    account: sender.account,
+  });
+  return token.read.transferCount();
+}
+
+async function caseReadCleartext(harness: CaseHarness, handle: Hex) {
+  assert.notEqual(handle, zeroHash, "expected an initialized ciphertext handle");
+  return harness.fhevm.cleartextDb.readUint64({ euint64: handle });
+}
+
+async function caseReadDirty(harness: CaseHarness, address: Address) {
+  const handle = await harness.token.read.dirtyHandleOf([address]);
+  if (handle === zeroHash) {
+    return 0n;
+  }
+  return caseReadCleartext(harness, handle as Hex);
+}
+
+async function caseReadDebt(harness: CaseHarness, caseId: bigint, address: Address) {
+  const handle = await harness.token.read.debtHandleOf([caseId, address]);
+  if (handle === zeroHash) {
+    return 0n;
+  }
+  return caseReadCleartext(harness, handle as Hex);
+}
+
+async function caseReadTransferAmount(harness: CaseHarness, transferId: bigint) {
+  const [, , , amountHandle] = await harness.token.read.getTransfer([transferId]);
+  return caseReadCleartext(harness, amountHandle as Hex);
+}
+
+function caseInvariantAccounts(harness: CaseHarness) {
+  const { wallets } = harness;
+  return [
+    wallets.alice.account.address,
+    wallets.bob.account.address,
+    wallets.carol.account.address,
+    wallets.deployer.account.address,
+    ...wallets.councilMembers.map((member) => member.account.address),
+  ];
+}
+
+interface CaseInvariantExpected {
+  walletDirty?: bigint;
+  quarantineDirty?: bigint;
+  activeDebt?: bigint;
+  allDebt?: bigint;
+  activeReported?: bigint;
+  allReported?: bigint;
+  clearedHit?: bigint;
+}
+
+/**
+ * Invariant 2 accounting before any trace exists.
+ *
+ * T4.2 deliberately keeps `clearCase` as a metadata-only operation: clearing an untraced case
+ * flips `active` to false but leaves already-applied dirty balances and encrypted debts untouched
+ * (MVP limitation in PRD §10). Therefore the literal "reported minus cleared" equality only holds
+ * when cleared cases applied zero taint. For a cleared case with a non-zero origin, its direct hit
+ * stays mixed into wallet dirty while its frozen debt is no longer part of active-case debt, so the
+ * exact conservation is:
+ *
+ *   walletDirty + quarantineDirty + allCaseDebt == allOpenedReported
+ *
+ * which is equivalent to:
+ *
+ *   walletDirty + quarantineDirty + activeCaseDebt == activeReported + clearedCaseHit
+ *
+ * where clearedCaseHit = clearedOriginAmount - clearedCaseDebt (no trace has run on a cleared case).
+ * Task 05 must preserve this while adding trace and revisit cleared-case accounting in T5.4.
+ */
+async function assertCaseInvariantTwo(harness: CaseHarness, expected: CaseInvariantExpected = {}) {
+  const { token, wallets } = harness;
+  const accounts = caseInvariantAccounts(harness);
+  const quarantine = wallets.exchange.account.address;
+
+  let walletDirty = 0n;
+  for (const account of accounts) {
+    walletDirty += await caseReadDirty(harness, account);
+  }
+  const quarantineDirty = await caseReadDirty(harness, quarantine);
+
+  let activeDebt = 0n;
+  let allDebt = 0n;
+  let activeReported = 0n;
+  let allReported = 0n;
+  let clearedHit = 0n;
+  const caseCount = await token.read.caseCount();
+  for (let caseId = 1n; caseId <= caseCount; caseId += 1n) {
+    const [originTx, , active] = await token.read.cases([caseId]);
+    const originAmount = await caseReadTransferAmount(harness, originTx);
+    allReported += originAmount;
+
+    let caseDebt = 0n;
+    for (const account of [...accounts, quarantine]) {
+      const debt = await caseReadDebt(harness, caseId, account);
+      caseDebt += debt;
+      allDebt += debt;
+      if (active) {
+        activeDebt += debt;
+      }
+    }
+    if (active) {
+      activeReported += originAmount;
+    } else {
+      clearedHit += originAmount - caseDebt;
+    }
+  }
+
+  assert.equal(
+    walletDirty + quarantineDirty + allDebt,
+    allReported,
+    "invariant 2: wallet dirty + quarantine dirty + all-case debt must equal all opened-case reported total",
+  );
+  assert.equal(
+    walletDirty + quarantineDirty + activeDebt,
+    activeReported + clearedHit,
+    "invariant 2: active accounting must add cleared-case hit that remains in wallet dirty (MVP clear limitation)",
+  );
+
+  const actual = {
+    walletDirty,
+    quarantineDirty,
+    activeDebt,
+    allDebt,
+    activeReported,
+    allReported,
+    clearedHit,
+  };
+  for (const [key, expectedValue] of Object.entries(expected)) {
+    if (expectedValue !== undefined) {
+      assert.equal(actual[key as keyof typeof actual], expectedValue, `invariant 2: ${key}`);
+    }
+  }
+
+  return actual;
+}
+
+describe("NodaToken invariant 2: case taint accounting", () => {
+  it("direct hit: wallet dirty equals the reported origin amount", async () => {
+    const harness = await deployCaseToken();
+    const { wallets, token, council } = harness;
+
+    await caseWrapFor(harness, wallets.alice, 1_000n);
+    assert.equal(
+      await caseTransfer(harness, wallets.alice, wallets.bob.account.address, 1_000n),
+      1n,
+    );
+    await token.write.openCase([1n], { account: council.account });
+
+    assert.equal(await caseReadDirty(harness, wallets.bob.account.address), 1_000n);
+    assert.equal(await caseReadDebt(harness, 1n, wallets.bob.account.address), 0n);
+    await assertCaseInvariantTwo(harness, {
+      walletDirty: 1_000n,
+      quarantineDirty: 0n,
+      activeDebt: 0n,
+      allDebt: 0n,
+      activeReported: 1_000n,
+      allReported: 1_000n,
+      clearedHit: 0n,
+    });
+  });
+
+  it("partial: wallet dirty plus per-case debt equals the reported origin amount", async () => {
+    const harness = await deployCaseToken();
+    const { wallets, token, council } = harness;
+    const bobAddress = wallets.bob.account.address;
+
+    await caseWrapFor(harness, wallets.alice, 1_000n);
+    assert.equal(await caseTransfer(harness, wallets.alice, bobAddress, 1_000n), 1n);
+    assert.equal(await caseTransfer(harness, wallets.bob, wallets.carol.account.address, 400n), 2n);
+    await token.write.openCase([1n], { account: council.account });
+
+    assert.equal(await caseReadDirty(harness, bobAddress), 600n);
+    assert.equal(await caseReadDebt(harness, 1n, bobAddress), 400n);
+    assert.equal(await caseReadDirty(harness, wallets.carol.account.address), 0n);
+    await assertCaseInvariantTwo(harness, {
+      walletDirty: 600n,
+      quarantineDirty: 0n,
+      activeDebt: 400n,
+      allDebt: 400n,
+      activeReported: 1_000n,
+      allReported: 1_000n,
+      clearedHit: 0n,
+    });
+  });
+
+  it("nothing left: the full reported amount is held as debt", async () => {
+    const harness = await deployCaseToken();
+    const { wallets, token, council } = harness;
+    const bobAddress = wallets.bob.account.address;
+    const carolAddress = wallets.carol.account.address;
+
+    await caseWrapFor(harness, wallets.alice, 1_000n);
+    assert.equal(await caseTransfer(harness, wallets.alice, bobAddress, 1_000n), 1n);
+    assert.equal(await caseTransfer(harness, wallets.bob, carolAddress, 1_000n), 2n);
+    await token.write.openCase([1n], { account: council.account });
+
+    assert.equal(await caseReadDirty(harness, bobAddress), 0n);
+    assert.equal(await caseReadDebt(harness, 1n, bobAddress), 1_000n);
+    assert.equal(await caseReadDirty(harness, carolAddress), 0n);
+    await assertCaseInvariantTwo(harness, {
+      walletDirty: 0n,
+      quarantineDirty: 0n,
+      activeDebt: 1_000n,
+      allDebt: 1_000n,
+      activeReported: 1_000n,
+      allReported: 1_000n,
+      clearedHit: 0n,
+    });
+  });
+
+  it("two cases on one wallet: clearing one keeps the other active and preserves all-case taint", async () => {
+    const harness = await deployCaseToken();
+    const { wallets, token, council } = harness;
+    const bobAddress = wallets.bob.account.address;
+
+    await caseWrapFor(harness, wallets.alice, 1_000n);
+    assert.equal(await caseTransfer(harness, wallets.alice, bobAddress, 200n), 1n);
+    assert.equal(await caseTransfer(harness, wallets.alice, bobAddress, 500n), 2n);
+    assert.equal(await caseTransfer(harness, wallets.bob, wallets.carol.account.address, 100n), 3n);
+
+    await token.write.openCase([1n], { account: council.account });
+    await token.write.openCase([2n], { account: council.account });
+    await assertCaseInvariantTwo(harness, {
+      walletDirty: 600n,
+      quarantineDirty: 0n,
+      activeDebt: 100n,
+      allDebt: 100n,
+      activeReported: 700n,
+      allReported: 700n,
+      clearedHit: 0n,
+    });
+
+    await token.write.clearCase([1n], { account: council.account });
+    assert.equal(await token.read.isCaseActive([1n]), false);
+    assert.equal(await token.read.isCaseActive([2n]), true);
+    assert.equal(await caseReadDirty(harness, bobAddress), 600n);
+    assert.equal(await caseReadDebt(harness, 1n, bobAddress), 0n);
+    assert.equal(await caseReadDebt(harness, 2n, bobAddress), 100n);
+    assert.equal(await token.read.cursor([1n, bobAddress]), 1n);
+    assert.equal(await token.read.cursor([2n, bobAddress]), 2n);
+
+    // Case 1 applied a 200 direct hit (0 debt), so clearing leaves that 200 in wallet dirty:
+    // active reported 500 + cleared hit 200 = 700 = wallet dirty 600 + active debt 100.
+    await assertCaseInvariantTwo(harness, {
+      walletDirty: 600n,
+      quarantineDirty: 0n,
+      activeDebt: 100n,
+      allDebt: 100n,
+      activeReported: 500n,
+      allReported: 700n,
+      clearedHit: 200n,
+    });
+  });
+
+  it("returnDirty after a case moves wallet dirty to quarantine while debt stays accounted", async () => {
+    const harness = await deployCaseToken();
+    const { wallets, token, council } = harness;
+    const bobAddress = wallets.bob.account.address;
+    const quarantine = wallets.exchange.account.address;
+
+    await caseWrapFor(harness, wallets.alice, 1_000n);
+    assert.equal(await caseTransfer(harness, wallets.alice, bobAddress, 1_000n), 1n);
+    assert.equal(await caseTransfer(harness, wallets.bob, wallets.carol.account.address, 400n), 2n);
+    await token.write.openCase([1n], { account: council.account });
+
+    assert.equal(await caseReadDirty(harness, bobAddress), 600n);
+    assert.equal(await caseReadDebt(harness, 1n, bobAddress), 400n);
+
+    await token.write.returnDirty({ account: wallets.bob.account });
+    assert.equal(await caseReadDirty(harness, bobAddress), 0n);
+    assert.equal(await caseReadDirty(harness, quarantine), 600n);
+    assert.equal(await caseReadDebt(harness, 1n, bobAddress), 400n);
+
+    await assertCaseInvariantTwo(harness, {
+      walletDirty: 0n,
+      quarantineDirty: 600n,
+      activeDebt: 400n,
+      allDebt: 400n,
+      activeReported: 1_000n,
+      allReported: 1_000n,
+      clearedHit: 0n,
+    });
+  });
+});
