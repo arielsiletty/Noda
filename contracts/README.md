@@ -22,6 +22,7 @@ The project pins `@fhevm/solidity` `0.14.9` and `@openzeppelin/confidential-cont
 | `npm run build`        | `hardhat build`                                                              | Compile the Solidity contracts.                                       |
 | `npm test`             | `hardhat test`                                                               | Run the full Hardhat test suite.                                      |
 | `npm run test:spike`   | `hardhat test test/spike/SpikeProbe.test.ts`                                 | Run only the FHEVM compatibility spike tests.                         |
+| `npm run bench`        | `hardhat test test/NodaToken.benchmarks.test.ts`                             | Run the local gas and HCU benchmark report.                           |
 | `npm run lint`         | `prettier --check .`                                                         | Check Solidity, TypeScript, JSON, Markdown, and YAML formatting.      |
 | `npm run format`       | `prettier --write .`                                                         | Format the workspace with Prettier (with `prettier-plugin-solidity`). |
 | `npm run clean`        | `hardhat clean`                                                              | Remove build artifacts and cache.                                     |
@@ -55,6 +56,10 @@ Shared fixtures live in `test/helpers/`:
 All four `confidentialTransferAndCall` / `confidentialTransferFromAndCall` overloads are intentionally disabled in the MVP and revert with `TransferAndCallDisabled()`: the inherited refund path can pull a recipient's pre-existing taint back to the sender under the dirty-first rule. Use `confidentialTransfer` or `confidentialTransferFrom` instead.
 
 `test/NodaToken.invariants.test.ts` checks the core invariants (`dirty <= balance` for every wallet and transfer-only taint conservation) across deterministic split, mixing, back-and-forth, zero/self/over-balance scenarios and a seeded 100-step randomized sequence over five wallets. Taint is seeded through the test-only `NodaTokenDirtyHarness` until Task 04 provides real case flows.
+
+## Gas and HCU benchmarks
+
+`npm run bench` runs `test/NodaToken.benchmarks.test.ts`. The test measures receipt `gasUsed` and `@fhevm/hardhat-plugin-v3` `fhevm.computeTransactionHCU` (a local receipt walker over `FHEVMExecutor` operator events using the vendored v0.14 price table) for the inherited plain ERC-7984 baseline (`contracts/test/ERC7984Baseline.sol`, test-only), NodaToken wrap cold/warm, dirty-first transfer cold/warm, clean unwrap request/finalize, and `returnDirty`, asserting the analytical HCU totals and depth values. Local mock gas is not a coprocessor latency measurement and does not include BSC testnet overhead; the analytical HCU budget for the not-yet-implemented `openCase` and `trace` paths is documented in the Task 03 submission log and must be re-measured once Tasks 04–05 land.
 
 ## Environment
 
