@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 
-import {FHE, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, ebool, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 import {IERC20} from "@openzeppelin/contracts/interfaces/IERC20.sol";
 import {NodaToken} from "../NodaToken.sol";
 
@@ -82,6 +82,14 @@ contract NodaTokenDirtyHarness is NodaToken {
     ) external {
         euint64 value = FHE.fromExternal(encryptedValue, inputProof);
         _apply(caseId, account, value, viaTx);
+    }
+
+    /// @notice Reports whether `who` holds ACL access to an `ebool` handle.
+    function isBoolAllowedFor(ebool value, address who) external view returns (bool) {
+        if (!FHE.isInitialized(value)) {
+            return false;
+        }
+        return FHE.isAllowed(value, who);
     }
 
     /// @notice Reports whether `who` holds ACL access to `account`'s debt handle for `caseId`.

@@ -31,6 +31,9 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
     /// @notice Thrown when opening a case on a transfer id that does not exist.
     error UnknownTransfer(uint64 originTx);
 
+    /// @notice Thrown when a caller other than the transfer recipient tries to screen it.
+    error NotTransferRecipient(uint64 txId, address caller);
+
     /// @notice Thrown when opening a second case on the same origin transfer.
     error CaseAlreadyOpen(uint64 originTx);
 
@@ -102,6 +105,9 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
     /// @notice Minimum delay in seconds before an unwrap request can be finalized.
     uint64 public immutable unwrapDelay;
 
+    /// @notice Maximum transfer taint considered clean when screening (1 nUSDC at 6 decimals).
+    uint64 public constant DUST = 1e6;
+
     /// @notice Last outgoing transfer id logged for each sender (0 if none).
     mapping(address sender => uint64) public lastOut;
 
@@ -156,6 +162,9 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
 
     /// @notice Emitted when a keeper traces a logged transfer for an active case.
     event Traced(uint256 indexed caseId, uint64 indexed txId);
+
+    /// @notice Emitted when the recipient of a transfer obtains its encrypted clean/dirty result.
+    event Screened(uint64 indexed txId, ebool clean);
 
     /// @notice Emitted when a wallet returns its dirty balance to the quarantine address.
     event DirtyReturned(
@@ -429,6 +438,31 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
         }
 
         return (TraceStatus.Ok, transfer, senderCursor, openedAtTx);
+    }
+
+    /// @notice Screens transfer `txId` for its recipient and returns whether its taint is at or below {DUST}.
+    /// @dev Callable only by `transfers[txId].to`. The result reflects the transfer's current dirty
+    ///      annotation: a later {trace} can increase it, so callers should screen again before relying on
+    ///      an earlier result (for example immediately before releasing deposit funds). The encrypted result
+    ///      is readable only by the recipient and this contract; no external actor receives dirty access.
+    function screenTransfer(uint64 txId) external returns (ebool clean) {
+        if (txId == 0 || txId > transferCount) {
+            revert UnknownTransfer(txId);
+        }
+
+        Transfer storage t = _transfers[txId];
+        if (msg.sender != t.to) {
+            revert NotTransferRecipient(txId, msg.sender);
+        }
+
+        euint64 dirty = t.dirty;
+        if (!FHE.isInitialized(dirty)) {
+            dirty = FHE.asEuint64(0);
+        }
+        clean = FHE.le(dirty, DUST);
+        FHE.allowThis(clean);
+        FHE.allow(clean, msg.sender);
+        emit Screened(txId, clean);
     }
 
     /// @notice Sends the caller's entire encrypted dirty balance to the quarantine address.
