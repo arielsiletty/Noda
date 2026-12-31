@@ -69,7 +69,13 @@ web/
     providers/           # client-only wagmi, React Query, and Zama providers
 ```
 
-The route folders are placeholders until Tasks 08 to 10 add the screens. No `@zama-fhe/*` module is imported yet; Task 07.2 adds the client-only provider tree.
+The route folders are placeholders until Tasks 08 to 10 add the screens.
+
+## Providers and wallet connection
+
+`src/providers/providers.tsx` is a Client Component that wraps the app in wagmi (chain 97, injected connector, `NEXT_PUBLIC_BSC_TESTNET_RPC_URL` or the `https://bsc-testnet.bnbchain.org` fallback), React Query, and `ZamaProvider` with the `@zama-fhe/sdk/chains` BSC testnet preset and the `web()` relayer. The root layout stays a Server Component and only renders `<Providers>`. All `@zama-fhe/*` imports live inside the `"use client"` provider file.
+
+`src/components/connect-button.tsx` handles connect, disconnect, wrong-network detection, and switching to BNB Smart Chain Testnet (chain 97). The Zama provider initialization does not request an `eth_requestAccounts` prompt on page load.
 
 ## Tailwind CSS
 
