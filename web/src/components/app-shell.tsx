@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ConnectButton } from "@/components/connect-button";
+import { ContractConfigBanner } from "@/components/contract-config-banner";
 import { MainNav } from "@/components/main-nav";
 import { StatusPill } from "@/components/ui";
 
@@ -44,6 +45,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <MainNav />
         </div>
       </header>
+
+      <ContractConfigBanner />
 
       <main
         id="main-content"
