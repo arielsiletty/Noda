@@ -45,11 +45,6 @@ contract NodaTokenDirtyHarness is NodaToken {
         return FHE.isAllowed(value, who);
     }
 
-    /// @notice Marks a case as traced to test `clearCase`'s MVP guard before Task 05 adds `trace`.
-    function markCaseTraced(uint256 caseId) external {
-        cases[caseId].traced = true;
-    }
-
     /// @notice Calls the internal lazy-initializing debt helper for `caseId` and `account`.
     function debtOf(uint256 caseId, address account) external returns (euint64) {
         return _debtOf(caseId, account);

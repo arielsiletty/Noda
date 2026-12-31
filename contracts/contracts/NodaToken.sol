@@ -2,7 +2,7 @@
 pragma solidity ^0.8.28;
 
 import {ZamaBscConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
-import {FHE, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, ebool, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
 import {ERC7984} from "@openzeppelin/confidential-contracts/token/ERC7984/ERC7984.sol";
 import {ERC7984ERC20Wrapper} from "@openzeppelin/confidential-contracts/token/ERC7984/extensions/ERC7984ERC20Wrapper.sol";
@@ -128,6 +128,10 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
 
     /// @dev Unapplied taint per case and account that tracing can propagate later.
     mapping(uint256 caseId => mapping(address account => euint64)) private _debt;
+
+    /// @dev Portion of an account's dirty balance attributable to a case's applied hits.
+    ///      Used by late-report tracing when a sender has no remaining debt but still carries case taint.
+    mapping(uint256 caseId => mapping(address account => euint64)) private _caseDirty;
 
     /// @dev Transfers indexed by their monotonic id.
     mapping(uint64 transferId => Transfer) private _transfers;
@@ -307,9 +311,11 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
     /// @notice Traces one outgoing transfer for an active case, propagating unapplied taint to its recipient.
     /// @dev Permissionless: any caller can act as a keeper and pays gas. Transfers must be traced strictly in
     ///      order along each sender's outgoing chain using the public `cursor` and `prevOut` links, and only
-    ///      pre-open transfers (`txId < openedAtTx`) are eligible. The encrypted move amount is
-    ///      `min(t.amount, debt[caseId][from])`; no caller receives ACL access to any ciphertext. Marks the
-    ///      case `traced` (blocking MVP clearing) and emits {Applied} via {_apply} before {Traced}.
+    ///      pre-open transfers (`txId < openedAtTx`) are eligible. The encrypted move amount consumes pending
+    ///      `debt[caseId][from]` first; when that debt is exhausted, a late trace may still carry dirty already
+    ///      attributed to the case (seen when an intermediary with clean funds forwards traced-in taint). No
+    ///      caller receives ACL access to any ciphertext. Marks the case `traced` (blocking MVP clearing) and
+    ///      emits {Applied} via {_apply} before {Traced}.
     function trace(uint256 caseId, uint64 txId) external {
         (
             TraceStatus status,
@@ -339,9 +345,7 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
 
         cases[caseId].traced = true;
 
-        euint64 debt = _debtOf(caseId, t.from);
-        euint64 move = FHE.min(t.amount, debt);
-        _subDebt(caseId, t.from, move);
+        euint64 move = _takeTraceMove(caseId, t.from, t.amount);
         cursor[caseId][t.from] = txId;
 
         euint64 previous = t.dirty;
@@ -354,6 +358,33 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
         _apply(caseId, t.to, move, txId);
 
         emit Traced(caseId, txId);
+    }
+
+    /// @dev Consumes up to `amount` of traceable taint from `sender` for `caseId` and returns the
+    ///      encrypted amount to propagate. Pending case debt is consumed first. If no debt remains,
+    ///      a late trace can carry dirty already applied for this case (for example when an
+    ///      intermediary with a clean cushion absorbed a traced inbound transfer before forwarding).
+    function _takeTraceMove(
+        uint256 caseId,
+        address sender,
+        euint64 amount
+    ) internal returns (euint64 move) {
+        euint64 debt = _debtOf(caseId, sender);
+        euint64 caseDirty = _caseDirtyOf(caseId, sender);
+        euint64 senderDirty = _dirtyOf(sender);
+        euint64 zero = FHE.asEuint64(0);
+
+        ebool hasDebt = FHE.gt(debt, uint64(0));
+        euint64 debtMove = FHE.min(amount, debt);
+        euint64 dirtyMove = FHE.min(amount, FHE.min(caseDirty, senderDirty));
+        move = FHE.select(hasDebt, debtMove, dirtyMove);
+
+        euint64 debtReduction = FHE.select(hasDebt, move, zero);
+        _subDebt(caseId, sender, debtReduction);
+
+        euint64 dirtyReduction = FHE.select(hasDebt, zero, move);
+        _setDirty(sender, FHE.sub(senderDirty, dirtyReduction));
+        _setCaseDirty(caseId, sender, FHE.sub(caseDirty, dirtyReduction));
     }
 
     /// @dev Shared trace eligibility check used by {trace} and {isTraceable}. Validation order matches
@@ -475,6 +506,23 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
         _setDebt(caseId, account, FHE.sub(_debtOf(caseId, account), value));
     }
 
+    /// @dev Returns `account`'s case-attributed dirty balance for `caseId`, lazily initializing it
+    ///      to encrypted zero. Only this contract receives ACL access to the stored handle.
+    function _caseDirtyOf(uint256 caseId, address account) internal returns (euint64 caseDirty) {
+        caseDirty = _caseDirty[caseId][account];
+        if (!FHE.isInitialized(caseDirty)) {
+            caseDirty = FHE.asEuint64(0);
+            _caseDirty[caseId][account] = caseDirty;
+        }
+        FHE.allowThis(caseDirty);
+    }
+
+    /// @dev Stores `account`'s case-attributed dirty balance for `caseId` and grants this contract ACL access.
+    function _setCaseDirty(uint256 caseId, address account, euint64 value) internal {
+        _caseDirty[caseId][account] = value;
+        FHE.allowThis(value);
+    }
+
     /// @dev Applies up to `value` of taint to `account` for `caseId`. The portion covered by the
     ///      account's clean balance is added to its dirty balance; the remainder is recorded as debt.
     ///      The account's trace cursor is seeded with `viaTx` only on first entry. Emits {Applied}.
@@ -487,6 +535,7 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
 
         _setDirty(account, newDirty);
         _addDebt(caseId, account, remainder);
+        _setCaseDirty(caseId, account, FHE.add(_caseDirtyOf(caseId, account), hit));
 
         if (cursor[caseId][account] == 0) {
             cursor[caseId][account] = viaTx;
