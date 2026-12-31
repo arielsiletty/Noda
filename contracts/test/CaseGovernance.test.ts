@@ -36,31 +36,8 @@ async function deployGovernance() {
 type Harness = Awaited<ReturnType<typeof deployGovernance>>;
 type Wallet = Harness["wallets"]["alice"];
 
-async function deployGovernanceHarness() {
-  const fixture = await createFhevmFixture();
-  const { viem, wallets } = fixture;
-  const usdcMock = await deployUSDCMock(viem, { account: wallets.deployer });
-  const members = wallets.councilMembers.map((member) => member.account.address);
-  const council = await viem.deployContract("Council", [members], {
-    client: { wallet: wallets.deployer },
-  });
-  const token = await viem.deployContract(
-    "NodaTokenDirtyHarness",
-    [usdcMock.address, council.address, wallets.exchange.account.address, UNWRAP_DELAY],
-    { client: { wallet: wallets.deployer } },
-  );
-  await council.write.setNodaToken([token.address], {
-    account: wallets.councilMembers[0].account,
-  });
-
-  return { ...fixture, usdcMock, council, token, members };
-}
-
-type TracedHarness = Awaited<ReturnType<typeof deployGovernanceHarness>>;
-
-async function wrapFor(harness: Harness | TracedHarness, wallet: Wallet, amount: bigint) {
-  const { usdcMock, wallets } = harness;
-  const token = harness.token as Harness["token"];
+async function wrapFor(harness: Harness, wallet: Wallet, amount: bigint) {
+  const { usdcMock, token, wallets } = harness;
   await usdcMock.write.mint([wallet.account.address, amount], {
     account: wallets.deployer.account,
   });
@@ -68,14 +45,8 @@ async function wrapFor(harness: Harness | TracedHarness, wallet: Wallet, amount:
   await token.write.wrap([wallet.account.address, amount], { account: wallet.account });
 }
 
-async function transfer(
-  harness: Harness | TracedHarness,
-  sender: Wallet,
-  to: Address,
-  amount: bigint,
-) {
-  const { fhevm } = harness;
-  const token = harness.token as Harness["token"];
+async function transfer(harness: Harness, sender: Wallet, to: Address, amount: bigint) {
+  const { fhevm, token } = harness;
   const input = await encryptUint64(fhevm, {
     value: amount,
     contractAddress: token.address,
@@ -87,12 +58,12 @@ async function transfer(
   return token.read.transferCount();
 }
 
-async function readCleartext(harness: Harness | TracedHarness, handle: Hex) {
+async function readCleartext(harness: Harness, handle: Hex) {
   assert.notEqual(handle, zeroHash, "expected an initialized ciphertext handle");
   return harness.fhevm.cleartextDb.readUint64({ euint64: handle });
 }
 
-async function readBalance(harness: Harness | TracedHarness, address: Address) {
+async function readBalance(harness: Harness, address: Address) {
   const handle = await harness.token.read.confidentialBalanceOf([address]);
   if (handle === zeroHash) {
     return 0n;
@@ -104,7 +75,7 @@ async function readBalance(harness: Harness | TracedHarness, address: Address) {
   });
 }
 
-async function readDirty(harness: Harness | TracedHarness, address: Address) {
+async function readDirty(harness: Harness, address: Address) {
   const handle = await harness.token.read.dirtyHandleOf([address]);
   if (handle === zeroHash) {
     return 0n;
@@ -112,7 +83,7 @@ async function readDirty(harness: Harness | TracedHarness, address: Address) {
   return readCleartext(harness, handle as Hex);
 }
 
-async function readDebt(harness: Harness | TracedHarness, caseId: bigint, address: Address) {
+async function readDebt(harness: Harness, caseId: bigint, address: Address) {
   const handle = await harness.token.read.debtHandleOf([caseId, address]);
   if (handle === zeroHash) {
     return 0n;
@@ -120,12 +91,12 @@ async function readDebt(harness: Harness | TracedHarness, caseId: bigint, addres
   return readCleartext(harness, handle as Hex);
 }
 
-async function readTransferAmount(harness: Harness | TracedHarness, transferId: bigint) {
+async function readTransferAmount(harness: Harness, transferId: bigint) {
   const [, , , amountHandle] = await harness.token.read.getTransfer([transferId]);
   return readCleartext(harness, amountHandle as Hex);
 }
 
-async function readProposalStatus(harness: Harness | TracedHarness, proposalId: bigint) {
+async function readProposalStatus(harness: Harness, proposalId: bigint) {
   const [kind, target, approvals, threshold, executed, cancelled, approvers] =
     await harness.council.read.proposalStatus([proposalId]);
   return {
@@ -537,21 +508,26 @@ describe("Council and NodaToken case governance", () => {
   });
 
   it("rejects clearing a traced case through Council and rolls back the triggering approval", async () => {
-    const harness = await deployGovernanceHarness();
+    const harness = await deployGovernance();
     const { viem, wallets, council, token } = harness;
-    const { alice, bob, deployer, councilMembers } = wallets;
+    const { alice, bob, carol, deployer, councilMembers } = wallets;
     const [member1, member2, member3] = councilMembers;
 
     await wrapFor(harness, alice, 500n);
     assert.equal(await transfer(harness, alice, bob.account.address, 500n), 1n);
+    assert.equal(await transfer(harness, bob, carol.account.address, 100n), 2n);
+    // Padding keeps the traceable outgoing transfer id 2 below openedAtTx (3).
+    assert.equal(await transfer(harness, alice, deployer.account.address, 0n), 3n);
     await council.write.propose([OPEN_CASE, 1n], { account: member1.account });
     await council.write.approve([1n], { account: member2.account });
     assert.equal(await token.read.isCaseActive([1n]), true);
+    assert.deepEqual(await token.read.getCase([1n]), [1n, 3n, true, false]);
 
-    // Task 05 will replace this harness marker with a real valid trace; this test pins the
-    // Council-level rollback for CaseAlreadyTraced now and Task 05.4 will revisit with trace.
-    await token.write.markCaseTraced([1n], { account: deployer.account });
-    assert.deepEqual(await token.read.getCase([1n]), [1n, 1n, true, true]);
+    await token.write.trace([1n, 2n], { account: deployer.account });
+    assert.deepEqual(await token.read.getCase([1n]), [1n, 3n, true, true]);
+    assert.equal(await readBalance(harness, carol.account.address), 100n);
+    assert.equal(await readDirty(harness, carol.account.address), 100n);
+    assert.equal(await readDebt(harness, 1n, bob.account.address), 0n);
 
     await council.write.propose([CLEAR_CASE, 1n], { account: member1.account });
     await council.write.approve([2n], { account: member2.account });
@@ -571,6 +547,6 @@ describe("Council and NodaToken case governance", () => {
       getAddress(member1.account.address),
       getAddress(member2.account.address),
     ]);
-    assert.deepEqual(await token.read.getCase([1n]), [1n, 1n, true, true]);
+    assert.deepEqual(await token.read.getCase([1n]), [1n, 3n, true, true]);
   });
 });

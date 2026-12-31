@@ -197,6 +197,8 @@ describe("NodaToken cases", () => {
     await transfer(harness, alice, bob.account.address, 400n);
     await transfer(harness, bob, carol.account.address, 100n);
     await transfer(harness, carol, exchange.account.address, 50n);
+    // Padding keeps the traceable transfer id 3 below openedAtTx (4).
+    await transfer(harness, alice, wallets.deployer.account.address, 0n);
 
     await viem.assertions.revertWithCustomErrorWithArgs(
       token.write.clearCase([0n], { account: alice.account }),
@@ -231,7 +233,7 @@ describe("NodaToken cases", () => {
     assert.equal(await token.read.isCaseActive([1n]), false);
     assert.deepEqual(await readCase(harness, 1n), {
       originTx: 1n,
-      openedAtTx: 3n,
+      openedAtTx: 4n,
       active: false,
       traced: false,
     });
@@ -252,11 +254,11 @@ describe("NodaToken cases", () => {
       [1n],
     );
 
-    // Task 05 adds the real trace entry point; this test harness only flips the public traced flag.
-    await token.write.markCaseTraced([2n], { account: wallets.deployer.account });
+    // A real trace on case 2's downstream transfer blocks clearing that case.
+    await token.write.trace([2n, 3n], { account: wallets.deployer.account });
     assert.deepEqual(await readCase(harness, 2n), {
       originTx: 2n,
-      openedAtTx: 3n,
+      openedAtTx: 4n,
       active: true,
       traced: true,
     });
