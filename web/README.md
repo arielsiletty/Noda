@@ -71,14 +71,14 @@ web/
       ui/                # shared design-system components
     features/            # feature-specific components and hooks per screen
       demo/              # personas, PersonaProvider, switcher, hints, tests
-      wallet/            # wallet overview reads, reveal state machine, faucet/wrap actions, tests
+      wallet/            # wallet overview reads, reveal state machine, faucet/wrap/send actions, tests
     config/deployments/  # generated chain 97 address JSON
     lib/                 # contract configuration, formatters, ABIs
       contracts/         # generated ABIs, typed addresses, viem client and helpers
     providers/           # client-only wagmi, React Query, and Zama providers
 ```
 
-`/wallet` now renders the T8.1 wallet overview and explicit balance reveal plus the T8.2 test USDC faucet and approve-and-wrap flow. The other four route pages remain honest T7.3 scaffolds until Tasks 08 to 10 replace their empty states with live contract data and actions.
+`/wallet` now renders the T8.1 wallet overview and explicit balance reveal plus the T8.2 test USDC faucet and approve-and-wrap flow and the T8.3 confidential transfer flow. The other four route pages remain honest T7.3 scaffolds until Tasks 08 to 10 replace their empty states with live contract data and actions.
 
 ## Providers and wallet connection
 
@@ -100,6 +100,16 @@ Empty states cover a disconnected wallet, wrong network with a switch CTA, missi
 - **Wrap USDC** takes a decimal USDC amount (validated locally for empty, zero, negative, malformed, more-than-6-decimal, and over-balance input), computes the expected nUSDC from the on-chain `rate()`, and shows the two steps with visible status pills. When `allowance(user, token) < amount`, step 1 sends `approve(token, exactAmount)` on USDCMock; step 2 sends `wrap(user, amount)` on NodaToken. If the allowance already covers the amount, approval is skipped. `Wrap max` fills the full public balance.
 
 Both actions go through `wallet-transactions.ts`, which asserts chain 97 before every write, uses wagmi `writeContract` and `waitForTransactionReceipt`, and refreshes the overview after completion. Wrapped balances are not decrypted on the wallet's behalf: after a successful wrap the screen replaces the stale handle, clears any revealed value, and tells the user to select `Reveal balance` for the new total. Allowance is read in `wallet-data.ts` alongside the public balance.
+
+## Confidential transfer and incoming logs
+
+`src/features/wallet/wallet-transfer.tsx` adds three blocks to `/wallet`:
+
+- **Before you send** is a compact clean reminder above the send form. It suggests Prove clean to yourself or a chosen verifier before large transfers and screening incoming deposits, links to the Exchange Desk, and never blocks a transfer.
+- **Send confidential transfer** is the sole write form for confidential transfers from the connected wallet only. It validates the recipient (`isAddress`, non-zero, rejects the token contract, allows and explains self-transfer) and the amount (6 decimals, rejects empty, zero, negative, malformed, more than 6 decimals, and above 64-bit values) before encryption. The taint-first rule is explained in plain English. On explicit submit it calls `useEncrypt` with an `euint64` value, then sends `confidentialTransfer(to, encryptedAmount, inputProof)` on NodaToken through direct wagmi writes with chain 97 assertions. `TxStatus` shows Encrypting, Confirming, Pending, and Confirmed or Failed. If the amount exceeds the last revealed balance, a warning explains that the chain moves 0 rather than reverting, and submit remains available. On success the form clears, receipt logs are parsed for the `Logged` transfer id only without decoding encrypted amounts, the transfer links to `/explorer?transfer=<id>` (the explorer transfer parameter lands with T10.4), and the balance card resets to prompt an explicit new reveal.
+- **Incoming transfers** lists recent `Logged` events where `to` equals the connected wallet, newest first, capped at 20 entries from a 10,000-block lookback scanned in 5,000-block chunks. Each row shows the transfer id, sender, and block number with links to the explorer transfer parameter and `/exchange` for screening. Rows never show or decode amounts.
+
+The receipt parser maps `ERC7984InvalidReceiver` errors to a friendly recipient message. `useWalletBalanceReveal` exposes the revealed raw value so the send card can pre-check against it without triggering any decryption itself; it clears on hide, account, chain, token, or handle changes.
 
 ## Design system
 

@@ -1,8 +1,8 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { bscTestnet } from "viem/chains";
 import { useAccount, useSwitchChain } from "wagmi";
 import { ScreenHeader } from "@/components/screen-header";
@@ -32,6 +32,11 @@ import {
 } from "./wallet-data";
 import { useWalletBalanceReveal } from "./use-wallet-reveal";
 import { WalletFaucetCard, WalletWrapCard } from "./wallet-actions";
+import {
+  WalletCleanReminder,
+  WalletIncomingTransfers,
+  WalletSendCard,
+} from "./wallet-transfer";
 
 const MOCK_CHAIN_ID = 31337;
 
@@ -135,10 +140,12 @@ function WalletBalanceCard({
   address,
   data,
   tokenAddress,
+  onRevealedBalanceChange,
 }: {
   address: string;
   data: WalletOverviewData;
   tokenAddress: `0x${string}`;
+  onRevealedBalanceChange?: (balance: bigint | null) => void;
 }) {
   const reveal = useWalletBalanceReveal({
     tokenAddress,
@@ -148,6 +155,10 @@ function WalletBalanceCard({
   const hasHandle = isUsableHandle(data.balanceHandle);
   const rateLabel =
     data.rate === 1n ? "1:1" : formatTokenAmount(data.rate, { decimals: 0 });
+
+  useEffect(() => {
+    onRevealedBalanceChange?.(reveal.rawValue);
+  }, [onRevealedBalanceChange, reveal.rawValue]);
 
   return (
     <section
@@ -255,6 +266,11 @@ function WalletConnected({
   tokenAddress: `0x${string}`;
   usdcAddress: `0x${string}`;
 }) {
+  const queryClient = useQueryClient();
+  const [lastRevealedBalance, setLastRevealedBalance] = useState<bigint | null>(
+    null,
+  );
+  const [balanceResetKey, setBalanceResetKey] = useState(0);
   const { data, isPending, isFetching, refetch } = useQuery({
     queryKey: ["wallet-overview", chainId, tokenAddress, usdcAddress, address],
     queryFn: () => readWalletOverview({ account: address, tokenAddress }),
@@ -288,14 +304,52 @@ function WalletConnected({
     );
   }
 
+  async function refreshAfterTransfer() {
+    await Promise.all([
+      refetch(),
+      queryClient.invalidateQueries({
+        queryKey: ["wallet-incoming", chainId, tokenAddress, address],
+      }),
+    ]);
+  }
+
+  function handleTransferConfirmed() {
+    setBalanceResetKey((value) => value + 1);
+    setLastRevealedBalance(null);
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <WalletBalanceCard
-        key={`${address}:${tokenAddress}:${data.balanceHandle}`}
+        key={`${address}:${tokenAddress}:${data.balanceHandle}:${balanceResetKey}`}
         address={address}
         data={data}
         tokenAddress={tokenAddress}
+        onRevealedBalanceChange={setLastRevealedBalance}
       />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="flex flex-col gap-6">
+          <WalletCleanReminder />
+          <WalletSendCard
+            key={`send:${address}:${chainId}:${tokenAddress}`}
+            address={address}
+            chainId={chainId}
+            tokenAddress={tokenAddress}
+            tokenSymbol={data.symbol}
+            tokenDecimals={data.decimals}
+            lastRevealedBalance={lastRevealedBalance}
+            onRefresh={refreshAfterTransfer}
+            onTransferConfirmed={handleTransferConfirmed}
+          />
+        </div>
+        <WalletIncomingTransfers
+          key={`incoming:${address}:${chainId}:${tokenAddress}`}
+          address={address}
+          chainId={chainId}
+          tokenAddress={tokenAddress}
+          tokenSymbol={data.symbol}
+        />
+      </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <WalletFaucetCard
           key={`faucet:${address}:${chainId}:${tokenAddress}`}

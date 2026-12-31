@@ -5,17 +5,24 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
+import { encodeEventTopics, zeroAddress, type Address } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nodaTokenAbi, usdcMockAbi } from "@/lib/contracts";
 import { WalletOverview } from "./wallet-overview";
 import {
   approveUsdcForWrap,
+  describeWriteError,
   FAUCET_AMOUNT,
   mintFaucetUsdc,
+  sendConfidentialTransfer,
+  validateTransferAmount,
+  validateTransferRecipient,
   wrapUsdc,
   WrongChainWriteError,
 } from "./wallet-transactions";
+import type { IncomingTransfer } from "./wallet-data";
 
 const ADDRESS_A = "0x1111111111111111111111111111111111111111";
 const ADDRESS_B = "0x2222222222222222222222222222222222222222";
@@ -36,6 +43,12 @@ const HASH_APPROVE =
   "0x2000000000000000000000000000000000000000000000000000000000000000";
 const HASH_WRAP =
   "0x3000000000000000000000000000000000000000000000000000000000000000";
+const HASH_TRANSFER =
+  "0x4000000000000000000000000000000000000000000000000000000000000000";
+const ENCRYPTED_AMOUNT =
+  "0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
+const INPUT_PROOF =
+  "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
 
 type OverviewFixture = {
   name: string;
@@ -61,6 +74,10 @@ const walletState = vi.hoisted(() => ({
   usdcAddress: "0x5555555555555555555555555555555555555555",
   overviewReads: 0,
   overviewError: null as Error | null,
+  incomingReads: 0,
+  incomingError: null as Error | null,
+  incoming: [] as IncomingTransfer[],
+  encrypt: vi.fn(),
   overview: {
     name: "Noda USDC",
     symbol: "nUSDC",
@@ -145,6 +162,11 @@ vi.mock("./wallet-data", async (importOriginal) => {
       if (walletState.overviewError) throw walletState.overviewError;
       return walletState.overview;
     }),
+    readIncomingTransfers: vi.fn(async () => {
+      walletState.incomingReads += 1;
+      if (walletState.incomingError) throw walletState.incomingError;
+      return walletState.incoming;
+    }),
   };
 });
 
@@ -156,6 +178,9 @@ vi.mock("./wallet-zama", () => ({
   }),
   useGrantPermit: () => ({
     mutateAsync: walletState.grantPermit,
+  }),
+  useEncrypt: () => ({
+    mutateAsync: walletState.encrypt,
   }),
   useDecryptValues: (inputs: unknown[], options?: { enabled?: boolean }) => {
     const enabled = options?.enabled ?? false;
@@ -200,6 +225,39 @@ function connect(address = ADDRESS_A, chainId = 97) {
   walletState.account = { address, isConnected: true, chainId };
 }
 
+function loggedReceipt(
+  transferId: bigint,
+  from: Address = ADDRESS_A,
+  to: Address = ADDRESS_B,
+) {
+  return {
+    status: "success" as const,
+    logs: [
+      {
+        address: ADDRESS_TOKEN,
+        data: "0x" as const,
+        topics: encodeEventTopics({
+          abi: nodaTokenAbi,
+          eventName: "Logged",
+          args: { transferId, from, to },
+        }),
+        blockHash: HASH_TRANSFER,
+        blockNumber: 100n,
+        logIndex: 0,
+        transactionHash: HASH_TRANSFER,
+        transactionIndex: 0,
+        removed: false,
+      },
+    ],
+  };
+}
+
+function activeStepLabel() {
+  return (
+    document.querySelector('[aria-current="step"]')?.textContent?.trim() ?? null
+  );
+}
+
 beforeEach(() => {
   walletState.account = { address: undefined, isConnected: false, chainId: 97 };
   walletState.missing = [];
@@ -207,6 +265,13 @@ beforeEach(() => {
   walletState.usdcAddress = ADDRESS_USDC;
   walletState.overviewReads = 0;
   walletState.overviewError = null;
+  walletState.incomingReads = 0;
+  walletState.incomingError = null;
+  walletState.incoming = [];
+  walletState.encrypt = vi.fn(async () => ({
+    encryptedValues: [ENCRYPTED_AMOUNT],
+    inputProof: INPUT_PROOF,
+  }));
   walletState.overview = {
     name: "Noda USDC",
     symbol: "nUSDC",
@@ -303,6 +368,81 @@ describe("WalletOverview", () => {
     expect(screen.queryByText("1,234.56")).toBeNull();
     expect(walletState.grantPermit).not.toHaveBeenCalled();
     expect(walletState.decryptEnabled).toBe(false);
+  });
+
+  it("shows the pre-send clean reminder above the form without blocking it or prompting", async () => {
+    connect();
+    renderWallet();
+
+    const reminder = await screen.findByLabelText("Before you send");
+    expect(within(reminder).getByText(/Prove clean/)).toBeTruthy();
+    expect(within(reminder).getByText(/never blocks a transfer/)).toBeTruthy();
+    const heading = screen.getByRole("heading", {
+      name: "Send confidential transfer",
+    });
+    expect(
+      reminder.compareDocumentPosition(heading) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByText(/Taint leaves first/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send nUSDC" })).toBeTruthy();
+    expect(await screen.findByText("No incoming transfers yet")).toBeTruthy();
+    expect(walletState.encrypt).not.toHaveBeenCalled();
+    expect(walletState.grantPermit).not.toHaveBeenCalled();
+    expect(walletState.decryptEnabled).toBe(false);
+  });
+
+  it("rejects invalid recipients and malformed or zero amounts client-side before encrypting", async () => {
+    connect();
+    renderWallet();
+
+    const recipient = await screen.findByLabelText("Recipient address");
+    const amount = screen.getByLabelText("Amount to send (nUSDC)");
+    const send = screen.getByRole("button", { name: "Send nUSDC" });
+    fireEvent.click(send);
+    expect(await screen.findByText("Enter a recipient address.")).toBeTruthy();
+    expect(screen.getByText("Enter an amount to send.")).toBeTruthy();
+
+    const recipientCases = [
+      ["not-an-address", "Enter a valid wallet address."],
+      [zeroAddress, "Enter a recipient address other than zero."],
+      [
+        ADDRESS_TOKEN,
+        "The token contract cannot receive confidential transfers.",
+      ],
+    ];
+    for (const [value, message] of recipientCases) {
+      fireEvent.change(recipient, { target: { value } });
+      expect(await screen.findByText(message)).toBeTruthy();
+      fireEvent.click(send);
+      expect(walletState.encrypt).not.toHaveBeenCalled();
+      expect(walletState.writeContract).not.toHaveBeenCalled();
+    }
+
+    fireEvent.change(recipient, { target: { value: ADDRESS_B } });
+    const amountCases = [
+      ["0", "Enter an amount greater than zero."],
+      ["-5", "Enter an amount greater than zero."],
+      ["1.1234567", "Enter a valid amount with up to 6 decimals."],
+      ["abc", "Enter a valid amount with up to 6 decimals."],
+    ];
+    for (const [value, message] of amountCases) {
+      fireEvent.change(amount, { target: { value } });
+      expect(await screen.findByText(message)).toBeTruthy();
+      fireEvent.click(send);
+      expect(walletState.encrypt).not.toHaveBeenCalled();
+      expect(walletState.writeContract).not.toHaveBeenCalled();
+    }
+  });
+
+  it("explains self-transfer and allows it", async () => {
+    connect();
+    renderWallet();
+
+    const recipient = await screen.findByLabelText("Recipient address");
+    fireEvent.change(recipient, { target: { value: ADDRESS_A } });
+    expect(screen.getByText(/^Self-transfer:/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send nUSDC" })).toBeTruthy();
   });
 
   it("disables reveal when no encrypted balance handle exists", async () => {
@@ -818,6 +958,262 @@ describe("WalletOverview", () => {
     expect(await screen.findByText("1,990")).toBeTruthy();
   });
 
+  it("encrypts and sends a confidential transfer with visible steps, parses Logged, clears the form, and prompts a fresh reveal", async () => {
+    connect();
+    walletState.decryptData = { [BALANCE_HANDLE]: 500_000000n };
+    const encryptDeferred = deferred<{
+      encryptedValues: string[];
+      inputProof: string;
+    }>();
+    walletState.encrypt = vi.fn(() => encryptDeferred.promise);
+    const writeDeferred = deferred<string>();
+    const receiptDeferred = deferred<ReturnType<typeof loggedReceipt>>();
+    walletState.writeContract = vi.fn(() => writeDeferred.promise);
+    walletState.waitForTransactionReceipt = vi.fn(
+      () => receiptDeferred.promise,
+    );
+    renderWallet();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Reveal balance" }),
+    );
+    expect(await screen.findByText("500")).toBeTruthy();
+    expect(walletState.decryptEnabled).toBe(true);
+
+    const recipient = screen.getByLabelText("Recipient address");
+    const amount = screen.getByLabelText("Amount to send (nUSDC)");
+    fireEvent.change(recipient, { target: { value: ADDRESS_B } });
+    fireEvent.change(amount, { target: { value: "12.345678" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send nUSDC" }));
+
+    expect(walletState.encrypt).toHaveBeenCalledWith({
+      values: [{ type: "euint64", value: 12_345_678n }],
+      contractAddress: ADDRESS_TOKEN,
+      userAddress: ADDRESS_A,
+    });
+    expect(
+      screen.getByText("Encrypting the amount in your browser"),
+    ).toBeTruthy();
+    expect(activeStepLabel()).toBe("Encrypting");
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Encrypting...",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    const progress = screen.getByRole("list", {
+      name: "Transaction progress",
+    });
+    expect(within(progress).getByText("Encrypting")).toBeTruthy();
+    expect(within(progress).getByText("Confirming")).toBeTruthy();
+    expect(within(progress).getByText("Pending")).toBeTruthy();
+    expect(within(progress).getByText("Confirmed")).toBeTruthy();
+    expect(walletState.writeContract).not.toHaveBeenCalled();
+
+    encryptDeferred.resolve({
+      encryptedValues: [ENCRYPTED_AMOUNT],
+      inputProof: INPUT_PROOF,
+    });
+    await waitFor(() =>
+      expect(walletState.writeContract).toHaveBeenCalledWith(
+        walletState.config,
+        {
+          address: ADDRESS_TOKEN,
+          abi: nodaTokenAbi,
+          functionName: "confidentialTransfer",
+          args: [ADDRESS_B, ENCRYPTED_AMOUNT, INPUT_PROOF],
+          chainId: 97,
+        },
+      ),
+    );
+    await waitFor(() => expect(activeStepLabel()).toBe("Confirming"));
+
+    writeDeferred.resolve(HASH_TRANSFER);
+    await waitFor(() => expect(activeStepLabel()).toBe("Pending"));
+    expect(walletState.waitForTransactionReceipt).toHaveBeenCalledWith(
+      walletState.config,
+      { hash: HASH_TRANSFER, chainId: 97 },
+    );
+
+    receiptDeferred.resolve(loggedReceipt(7n));
+    expect(await screen.findByText("Transfer confirmed")).toBeTruthy();
+    expect(screen.getByText(/Transfer #7 recorded/)).toBeTruthy();
+    const explorerLink = screen.getByRole("link", {
+      name: "View transfer in public explorer",
+    });
+    expect(explorerLink.getAttribute("href")).toBe("/explorer?transfer=7");
+    expect(within(progress).queryByText("Failed")).toBeNull();
+    expect(activeStepLabel()).toBeNull();
+    expect((recipient as HTMLInputElement).value).toBe("");
+    expect((amount as HTMLInputElement).value).toBe("");
+    expect(screen.getByText(/Select Reveal balance/)).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByLabelText("Encrypted value hidden")).toBeTruthy(),
+    );
+    expect(walletState.decryptEnabled).toBe(false);
+    expect(walletState.decryptRefetch).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(walletState.overviewReads).toBeGreaterThanOrEqual(2),
+    );
+    await waitFor(() =>
+      expect(walletState.incomingReads).toBeGreaterThanOrEqual(2),
+    );
+  });
+
+  it("warns when the amount exceeds the last revealed balance but still allows sending", async () => {
+    connect();
+    walletState.decryptData = { [BALANCE_HANDLE]: 250_500000n };
+    walletState.writeContract = vi.fn(async () => HASH_TRANSFER);
+    walletState.waitForTransactionReceipt = vi.fn(async () =>
+      loggedReceipt(9n),
+    );
+    renderWallet();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Reveal balance" }),
+    );
+    expect(await screen.findByText("250.5")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Recipient address"), {
+      target: { value: ADDRESS_B },
+    });
+    fireEvent.change(screen.getByLabelText("Amount to send (nUSDC)"), {
+      target: { value: "250.500001" },
+    });
+    expect(
+      await screen.findByText(/more than your last revealed balance/),
+    ).toBeTruthy();
+    expect(screen.getByText(/the chain moves 0/)).toBeTruthy();
+    const send = screen.getByRole("button", {
+      name: "Send nUSDC",
+    }) as HTMLButtonElement;
+    expect(send.disabled).toBe(false);
+    fireEvent.click(send);
+
+    expect(await screen.findByText(/Transfer #9 recorded/)).toBeTruthy();
+    expect(walletState.encrypt).toHaveBeenCalledWith({
+      values: [{ type: "euint64", value: 250_500001n }],
+      contractAddress: ADDRESS_TOKEN,
+      userAddress: ADDRESS_A,
+    });
+  });
+
+  it("shows a friendly message for ERC7984InvalidReceiver and keeps the form for retry", async () => {
+    connect();
+    walletState.writeContract = vi.fn(async () => {
+      throw new Error("ERC7984InvalidReceiver(address)");
+    });
+    renderWallet();
+
+    fireEvent.change(await screen.findByLabelText("Recipient address"), {
+      target: { value: ADDRESS_B },
+    });
+    fireEvent.change(screen.getByLabelText("Amount to send (nUSDC)"), {
+      target: { value: "10" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send nUSDC" }));
+
+    expect(await screen.findByText("Transfer failed")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "That recipient cannot receive confidential transfers. Use a different wallet address.",
+      ),
+    ).toBeTruthy();
+    expect(activeStepLabel()).toBe("Failed");
+    expect(
+      (screen.getByLabelText("Recipient address") as HTMLInputElement).value,
+    ).toBe(ADDRESS_B);
+    expect(
+      (screen.getByLabelText("Amount to send (nUSDC)") as HTMLInputElement)
+        .value,
+    ).toBe("10");
+    expect(screen.getByRole("button", { name: "Send nUSDC" })).toBeTruthy();
+    expect(walletState.decryptEnabled).toBe(false);
+  });
+
+  it("reports an encryption failure without sending and allows retry", async () => {
+    connect();
+    walletState.encrypt = vi
+      .fn()
+      .mockRejectedValueOnce(
+        Object.assign(new Error("boom"), { code: "ENCRYPTION_FAILED" }),
+      )
+      .mockResolvedValueOnce({
+        encryptedValues: [ENCRYPTED_AMOUNT],
+        inputProof: INPUT_PROOF,
+      });
+    walletState.writeContract = vi.fn(async () => HASH_TRANSFER);
+    walletState.waitForTransactionReceipt = vi.fn(async () =>
+      loggedReceipt(5n),
+    );
+    renderWallet();
+
+    fireEvent.change(await screen.findByLabelText("Recipient address"), {
+      target: { value: ADDRESS_B },
+    });
+    fireEvent.change(screen.getByLabelText("Amount to send (nUSDC)"), {
+      target: { value: "10" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send nUSDC" }));
+
+    expect(await screen.findByText("Transfer failed")).toBeTruthy();
+    expect(
+      screen.getByText("The browser could not encrypt the amount. Try again."),
+    ).toBeTruthy();
+    expect(activeStepLabel()).toBe("Failed");
+    expect(walletState.writeContract).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Send nUSDC" }));
+    expect(await screen.findByText(/Transfer #5 recorded/)).toBeTruthy();
+    expect(walletState.encrypt).toHaveBeenCalledTimes(2);
+    expect(walletState.writeContract).toHaveBeenCalledTimes(1);
+  });
+
+  it("lists incoming Logged transfers with explorer and screening links", async () => {
+    connect();
+    walletState.incoming = [
+      {
+        transferId: 12n,
+        from: ADDRESS_B,
+        to: ADDRESS_A,
+        blockNumber: 200n,
+        logIndex: 0,
+        transactionHash: HASH_WRAP,
+      },
+      {
+        transferId: 11n,
+        from: ADDRESS_TOKEN_2,
+        to: ADDRESS_A,
+        blockNumber: 150n,
+        logIndex: 1,
+        transactionHash: HASH_TRANSFER,
+      },
+    ];
+    renderWallet();
+
+    expect(
+      await screen.findByRole("heading", { name: "Incoming transfers" }),
+    ).toBeTruthy();
+    expect(await screen.findByText("Transfer #12")).toBeTruthy();
+    expect(screen.getByText("Transfer #11")).toBeTruthy();
+    const viewLinks = screen.getAllByRole("link", {
+      name: /View transfer #/,
+    });
+    expect(viewLinks.map((link) => link.getAttribute("href"))).toEqual([
+      "/explorer?transfer=12",
+      "/explorer?transfer=11",
+    ]);
+    const screenLinks = screen.getAllByRole("link", {
+      name: /Screen transfer #/,
+    });
+    expect(screenLinks.map((link) => link.getAttribute("href"))).toEqual([
+      "/exchange",
+      "/exchange",
+    ]);
+    expect(screen.queryByText("No incoming transfers yet")).toBeNull();
+  });
+
   it("asserts chain 97 before sending any write", async () => {
     await expect(
       mintFaucetUsdc({
@@ -845,6 +1241,80 @@ describe("WalletOverview", () => {
         amount: 100_000_000n,
       }),
     ).rejects.toBeInstanceOf(WrongChainWriteError);
+    await expect(
+      sendConfidentialTransfer({
+        config: walletState.config as never,
+        chainId: 31337,
+        tokenAddress: ADDRESS_TOKEN,
+        to: ADDRESS_B,
+        encryptedAmount: ENCRYPTED_AMOUNT,
+        inputProof: INPUT_PROOF,
+      }),
+    ).rejects.toBeInstanceOf(WrongChainWriteError);
     expect(walletState.writeContract).not.toHaveBeenCalled();
+  });
+});
+
+describe("transfer validation helpers", () => {
+  it("accepts self-transfer and rejects empty, malformed, zero, and token recipients", () => {
+    expect(validateTransferRecipient("  ", ADDRESS_TOKEN).error).toBe(
+      "Enter a recipient address.",
+    );
+    expect(validateTransferRecipient("0x123", ADDRESS_TOKEN).error).toBe(
+      "Enter a valid wallet address.",
+    );
+    expect(validateTransferRecipient(zeroAddress, ADDRESS_TOKEN).error).toBe(
+      "Enter a recipient address other than zero.",
+    );
+    expect(validateTransferRecipient(ADDRESS_TOKEN, ADDRESS_TOKEN).error).toBe(
+      "The token contract cannot receive confidential transfers.",
+    );
+    expect(validateTransferRecipient(ADDRESS_A, ADDRESS_TOKEN)).toEqual({
+      address: ADDRESS_A,
+      error: null,
+    });
+  });
+
+  it("parses 6-decimal amounts and warns above the last revealed balance", () => {
+    expect(validateTransferAmount("", null).error).toBe(
+      "Enter an amount to send.",
+    );
+    expect(validateTransferAmount("0", null).error).toBe(
+      "Enter an amount greater than zero.",
+    );
+    expect(validateTransferAmount("-1", null).error).toBe(
+      "Enter an amount greater than zero.",
+    );
+    expect(validateTransferAmount("1.1234567", null).error).toBe(
+      "Enter a valid amount with up to 6 decimals.",
+    );
+    expect(validateTransferAmount("18446744073710", null).error).toBe(
+      "Enter an amount that fits the token's 64-bit range.",
+    );
+    expect(validateTransferAmount("1.25", null)).toEqual({
+      amount: 1_250_000n,
+      error: null,
+      balanceWarning: null,
+    });
+    const over = validateTransferAmount("1.000001", 1_000_000n);
+    expect(over.amount).toBe(1_000_001n);
+    expect(over.error).toBeNull();
+    expect(over.balanceWarning).toMatch(/the chain moves 0/);
+  });
+
+  it("maps nested ERC7984InvalidReceiver errors to a friendly message", () => {
+    expect(
+      describeWriteError({
+        name: "ContractFunctionExecutionError",
+        cause: {
+          data: {
+            errorName: "ERC7984InvalidReceiver",
+            args: [ADDRESS_B],
+          },
+        },
+      }),
+    ).toBe(
+      "That recipient cannot receive confidential transfers. Use a different wallet address.",
+    );
   });
 });
