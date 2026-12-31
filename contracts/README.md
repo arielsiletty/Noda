@@ -31,7 +31,12 @@ Solidity compilation enables the optimizer with `runs: 200`. Adding the case and
 | `npm run node`         | `hardhat node`                                                               | Start the local development node on chain ID 31337.                   |
 | `npm run deploy:local` | `hardhat ignition deploy ignition/modules/Foundation.ts --network localhost` | Deploy `USDCMock` and `SpikeProbe` to the local node.                 |
 | `npm run smoke:local`  | `hardhat run scripts/smoke.ts`                                               | Read the local deployment addresses and check the deployed contracts. |
+| `npm run export:abis`  | `hardhat run scripts/export-abis.ts`                                         | Export typed `as const` ABIs for the web app from Hardhat artifacts.  |
 | `npm run typecheck`    | `hardhat build && tsc --noEmit`                                              | Typecheck the TypeScript config, scripts, and tests.                  |
+
+## Web ABI export
+
+`scripts/export-abis.ts` reads the compiled Hardhat artifacts for `NodaToken`, `Council`, and `USDCMock` and writes `web/src/lib/contracts/abis/nodaToken.ts`, `council.ts`, and `usdcMock.ts` as `as const` ABI constants. Run `npm run build` first if artifacts are missing, then `npm run export:abis`. Re-running the script leaves the generated files byte-identical; the web app's `scripts/sync-contracts` wrapper writes the chain 97 address JSON consumed by `web/src/lib/contracts/addresses.ts`.
 
 ## Test helpers
 

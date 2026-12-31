@@ -1,0 +1,208 @@
+#!/usr/bin/env node
+const { mkdir, readFile, writeFile } = require("node:fs/promises");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "..");
+const defaultSource = path.join(
+  root,
+  "contracts/ignition/deployments/chain-97/deployed_addresses.json",
+);
+const defaultOutput = path.join(
+  root,
+  "web/src/config/deployments/bscTestnet.json",
+);
+const parameterFiles = [
+  path.join(root, "contracts/ignition/parameters/bscTestnet.json"),
+  path.join(root, "contracts/ignition/parameters.json"),
+  path.join(
+    root,
+    "contracts/ignition/deployments/chain-97/parameters.json",
+  ),
+];
+const zeroAddress = "0x0000000000000000000000000000000000000000";
+const addressPattern = /^0x[0-9a-fA-F]{40}$/;
+
+const args = process.argv.slice(2);
+const options = {
+  placeholder: false,
+  help: false,
+  source: defaultSource,
+  output: defaultOutput,
+  quarantine: process.env.QUARANTINE_ADDRESS,
+};
+
+for (let i = 0; i < args.length; i += 1) {
+  const arg = args[i];
+  if (arg === "--placeholder") {
+    options.placeholder = true;
+  } else if (arg === "--help" || arg === "-h") {
+    options.help = true;
+  } else if (arg === "--source" || arg === "--output" || arg === "--quarantine") {
+    const value = args[i + 1];
+    if (!value || value.startsWith("--")) {
+      console.error(`sync-contracts: ${arg} needs a value.`);
+      process.exit(1);
+    }
+    options[arg.slice(2)] = value;
+    i += 1;
+  } else {
+    console.error(`sync-contracts: unknown argument ${arg}.`);
+    process.exit(1);
+  }
+}
+
+if (options.help) {
+  console.log(`Usage: scripts/sync-contracts [options]
+
+Reads contracts/ignition/deployments/chain-97/deployed_addresses.json and writes
+web/src/config/deployments/bscTestnet.json.
+
+Options:
+  --source <path>       Ignition deployed_addresses.json path
+  --output <path>       Output JSON path
+  --quarantine <addr>   Quarantine address (also QUARANTINE_ADDRESS env)
+  --placeholder         Write zero addresses for the unconfigured state
+  --help                Show this help`);
+  process.exit(0);
+}
+
+function isConfiguredAddress(value) {
+  return (
+    typeof value === "string" &&
+    addressPattern.test(value) &&
+    value.toLowerCase() !== zeroAddress
+  );
+}
+
+function findDeploymentAddress(addresses, contractName) {
+  const matches = Object.entries(addresses).filter(
+    ([key]) => key.split("#").pop() === contractName,
+  );
+  if (matches.length === 0) return undefined;
+  const preferred = matches.find(([key]) =>
+    key.startsWith("NodaModule#"),
+  );
+  return (preferred || matches[0])[1];
+}
+
+function findQuarantineInParameters(value) {
+  if (!value || typeof value !== "object") return undefined;
+  for (const [key, child] of Object.entries(value)) {
+    if (/^quarantine(Address)?$/i.test(key) && typeof child === "string") {
+      return child;
+    }
+  }
+  for (const child of Object.values(value)) {
+    const found = findQuarantineInParameters(child);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+async function findQuarantineFromParameters() {
+  for (const filePath of parameterFiles) {
+    let raw;
+    try {
+      raw = await readFile(filePath, "utf8");
+    } catch {
+      continue;
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      const found = findQuarantineInParameters(parsed);
+      if (found) return found;
+    } catch {
+      continue;
+    }
+  }
+  return undefined;
+}
+
+async function writeDeployment(deployment, outputPath) {
+  await mkdir(path.dirname(outputPath), { recursive: true });
+  await writeFile(
+    outputPath,
+    `${JSON.stringify(deployment, null, 2)}\n`,
+    "utf8",
+  );
+  console.log(
+    `Wrote ${path.relative(root, outputPath)} (${Object.keys(deployment).length} addresses).`,
+  );
+}
+
+async function main() {
+  if (options.placeholder) {
+    await writeDeployment(
+      {
+        usdcMock: zeroAddress,
+        nodaToken: zeroAddress,
+        council: zeroAddress,
+        quarantine: zeroAddress,
+      },
+      options.output,
+    );
+    return;
+  }
+
+  let rawAddresses;
+  try {
+    rawAddresses = await readFile(options.source, "utf8");
+  } catch (error) {
+    console.error(
+      `sync-contracts: cannot read ${path.relative(root, options.source)}. Deploy on BNB Smart Chain Testnet first, or run with --placeholder for the unconfigured state.`,
+    );
+    throw error;
+  }
+
+  let addresses;
+  try {
+    addresses = JSON.parse(rawAddresses);
+  } catch (error) {
+    console.error(
+      `sync-contracts: ${path.relative(root, options.source)} is not valid JSON.`,
+    );
+    throw error;
+  }
+
+  if (!addresses || typeof addresses !== "object" || Array.isArray(addresses)) {
+    console.error(
+      `sync-contracts: ${path.relative(root, options.source)} must contain an address object.`,
+    );
+    process.exit(1);
+  }
+
+  const deployment = {
+    usdcMock: findDeploymentAddress(addresses, "USDCMock"),
+    nodaToken: findDeploymentAddress(addresses, "NodaToken"),
+    council: findDeploymentAddress(addresses, "Council"),
+    quarantine:
+      options.quarantine ||
+      findDeploymentAddress(addresses, "Quarantine") ||
+      (await findQuarantineFromParameters()),
+  };
+
+  const invalid = Object.entries(deployment).filter(
+    ([, value]) => !isConfiguredAddress(value),
+  );
+
+  if (invalid.length > 0) {
+    console.error(
+      `sync-contracts: missing or invalid chain 97 addresses: ${invalid
+        .map(([key]) => key)
+        .join(", ")}.`,
+    );
+    console.error(
+      "Check the Ignition deployment output and pass --quarantine <address> if the quarantine address is not included.",
+    );
+    process.exit(1);
+  }
+
+  await writeDeployment(deployment, options.output);
+}
+
+main().catch((error) => {
+  if (error && error.message) {
+    console.error(`sync-contracts: ${error.message}`);
+  }
+  process.exit(1);
+});

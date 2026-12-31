@@ -50,7 +50,7 @@ Copy `.env.example` to `.env.local` and set the BSC testnet RPC endpoint:
 cp .env.example .env.local
 ```
 
-`NEXT_PUBLIC_BSC_TESTNET_RPC_URL` is the only public environment variable at this stage. Never commit `.env.local`.
+`NEXT_PUBLIC_BSC_TESTNET_RPC_URL` is the only public environment variable at this stage. When unset, reads fall back to `https://bsc-testnet.bnbchain.org`, which is rate limited and suitable for a read-only demo only. Never commit `.env.local`.
 
 ## Folder structure
 
@@ -67,7 +67,9 @@ web/
     components/          # shell, navigation, and screen helpers
       ui/                # shared design-system components
     features/            # feature-specific components and hooks per screen
+    config/deployments/  # generated chain 97 address JSON
     lib/                 # contract configuration, formatters, ABIs
+      contracts/         # generated ABIs, typed addresses, viem client and helpers
     providers/           # client-only wagmi, React Query, and Zama providers
 ```
 
@@ -86,6 +88,17 @@ The five route pages are honest T7.3 scaffolds that preview the paper-ledger pat
 Shared components live in `src/components/ui/`: `Button`, `Card`, `Input`, `AddressBadge`, `HandleBadge`, `StatusPill`, `TxStatus`, `EmptyState`, `Spinner`, `ErrorNotice`, `ConfirmDialog`, `Tabs`, `TableView`, `QuorumMeter`, `Lamp`, `EncryptedValue`, and `TracePanel`. The design rules and delivery gate live in `docs/design/web-ui.md`.
 
 `src/components/app-shell.tsx` and `src/components/main-nav.tsx` provide the top bar, skip link, active-route navigation for `/wallet`, `/council`, `/trace`, `/exchange`, and `/explorer`, and the testnet footer disclaimer. `public/logo.png` is the unchanged brand asset copied from `assets/logo.png`.
+
+## Contract configuration and ABIs
+
+All contract addresses and ABIs come from `src/lib/contracts/`; no component hardcodes an address.
+
+- `src/config/deployments/bscTestnet.json` holds `usdcMock`, `nodaToken`, `council`, and `quarantine` for chain 97. The committed placeholder uses zero addresses until deployment.
+- `scripts/sync-contracts` (run from the repository root) reads `contracts/ignition/deployments/chain-97/deployed_addresses.json`, resolves the `USDCMock`, `NodaToken`, and `Council` outputs plus the quarantine address (`--quarantine`, `QUARANTINE_ADDRESS`, a `#Quarantine` output, or `contracts/ignition/parameters/bscTestnet.json`), and writes `web/src/config/deployments/bscTestnet.json`. It fails loudly on missing or invalid addresses. `./scripts/sync-contracts --placeholder` writes the zero-address placeholder.
+- `contracts/scripts/export-abis.ts` generates `src/lib/contracts/abis/nodaToken.ts`, `council.ts`, and `usdcMock.ts` from the Hardhat artifacts as `as const` ABI objects. Run `cd contracts && npm run build && npm run export:abis`; reruns produce identical files, so ABI drift is visible in git diff.
+- `src/lib/contracts/addresses.ts` validates the deployment JSON, exposes `contractAddresses`, `getMissingContractKeys()`, `contractsConfigured`, and `requireContractAddress()`. `src/lib/contracts/client.ts` defines `BSC_TESTNET_ID = 97`, the shared `publicClient`, and typed `getNodaTokenContract()`, `getCouncilContract()`, and `getUsdcMockContract()` helpers. `src/lib/contracts/index.ts` is the barrel export.
+- `src/components/contract-config-banner.tsx` is mounted in the application shell. When any required address is zero or invalid it renders a `Contracts not configured` banner naming the missing contracts and the sync command instead of crashing.
+- `src/lib/format.ts` provides six-decimal token amount formatting and parsing, address and handle truncation, and UTC date formatting helpers.
 
 ## Security headers
 
