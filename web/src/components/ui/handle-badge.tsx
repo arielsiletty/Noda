@@ -20,7 +20,7 @@ export function HandleBadge({
   const [open, setOpen] = useState(false);
   const explanationId = useId();
 
-  if (!handle) {
+  if (!handle || /^0x0+$/i.test(handle)) {
     return <span className="text-sm text-ink-muted">No handle yet</span>;
   }
 

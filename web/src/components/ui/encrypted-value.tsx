@@ -15,6 +15,7 @@ export function EncryptedValue({
   revealLabel = "Reveal",
   hideLabel = "Hide",
   revealVariant = "primary",
+  pendingLabel = "Decryption pending",
   errorMessage = "Could not decrypt this value. Try again.",
   className = "",
   valueClassName = "",
@@ -27,6 +28,7 @@ export function EncryptedValue({
   revealLabel?: string;
   hideLabel?: string;
   revealVariant?: ButtonVariant;
+  pendingLabel?: string;
   errorMessage?: string;
   className?: string;
   valueClassName?: string;
@@ -65,7 +67,7 @@ export function EncryptedValue({
         </div>
       ) : null}
 
-      {state === "pending" ? <Spinner label="Decryption pending" /> : null}
+      {state === "pending" ? <Spinner label={pendingLabel} /> : null}
 
       {state === "error" ? (
         <ErrorNotice
