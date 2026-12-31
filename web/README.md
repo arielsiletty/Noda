@@ -71,14 +71,14 @@ web/
       ui/                # shared design-system components
     features/            # feature-specific components and hooks per screen
       demo/              # personas, PersonaProvider, switcher, hints, tests
-      wallet/            # wallet overview reads, reveal state machine, tests
+      wallet/            # wallet overview reads, reveal state machine, faucet/wrap actions, tests
     config/deployments/  # generated chain 97 address JSON
     lib/                 # contract configuration, formatters, ABIs
       contracts/         # generated ABIs, typed addresses, viem client and helpers
     providers/           # client-only wagmi, React Query, and Zama providers
 ```
 
-`/wallet` now renders the T8.1 wallet overview and explicit balance reveal. The other four route pages remain honest T7.3 scaffolds until Tasks 08 to 10 replace their empty states with live contract data and actions.
+`/wallet` now renders the T8.1 wallet overview and explicit balance reveal plus the T8.2 test USDC faucet and approve-and-wrap flow. The other four route pages remain honest T7.3 scaffolds until Tasks 08 to 10 replace their empty states with live contract data and actions.
 
 ## Providers and wallet connection
 
@@ -91,6 +91,15 @@ web/
 `src/features/wallet/wallet-overview.tsx` is the `"use client"` feature rendered by the `src/app/wallet/page.tsx` Server Component. It reads public token metadata and handles without a signature (`name`, `symbol`, `decimals`, `rate`, `underlying` and its symbol, USDCMock `balanceOf`, `confidentialBalanceOf`, and `confidentialTotalSupply`). The encrypted nUSDC balance stays masked with `EncryptedValue` until the user clicks `Reveal balance`; only then does the feature check `useHasPermit`, request a permit once with `useGrantPermit` if needed, and decrypt the balance handle with `useDecryptValues`. The decrypted value is formatted at render time, clears on `Hide`, and resets when the wallet address, chain ID, or token address changes.
 
 Empty states cover a disconnected wallet, wrong network with a switch CTA, missing chain 97 deployment addresses, and the chain 31337 `Mock` state (mock contracts are not deployed in this repository yet). The chain badge shows `Live` on chain 97 and `Mock` on chain 31337. The browser must never prompt for a signature on page load.
+
+## Faucet and wrap
+
+`src/features/wallet/wallet-actions.tsx` renders two ruled cards below the confidential balance card:
+
+- **Test USDC faucet** shows the public USDCMock balance and a `Get test USDC` button that calls `mint(user, 1_000 * 10^6)` with pending, success, and error states. The button stays disabled while the transaction is in flight, and the card carries the note `Testnet only. No real value.`
+- **Wrap USDC** takes a decimal USDC amount (validated locally for empty, zero, negative, malformed, more-than-6-decimal, and over-balance input), computes the expected nUSDC from the on-chain `rate()`, and shows the two steps with visible status pills. When `allowance(user, token) < amount`, step 1 sends `approve(token, exactAmount)` on USDCMock; step 2 sends `wrap(user, amount)` on NodaToken. If the allowance already covers the amount, approval is skipped. `Wrap max` fills the full public balance.
+
+Both actions go through `wallet-transactions.ts`, which asserts chain 97 before every write, uses wagmi `writeContract` and `waitForTransactionReceipt`, and refreshes the overview after completion. Wrapped balances are not decrypted on the wallet's behalf: after a successful wrap the screen replaces the stale handle, clears any revealed value, and tells the user to select `Reveal balance` for the new total. Allowance is read in `wallet-data.ts` alongside the public balance.
 
 ## Design system
 

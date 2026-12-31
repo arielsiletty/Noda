@@ -9,6 +9,7 @@ export type WalletOverviewData = {
   underlyingAddress: Address;
   underlyingSymbol: string;
   usdcBalance: bigint;
+  usdcAllowance: bigint;
   balanceHandle: Hex;
   totalSupplyHandle: Hex;
 };
@@ -50,9 +51,10 @@ export async function readWalletOverview({
   ]);
 
   const underlying = getUsdcMockContract(underlyingAddress);
-  const [underlyingSymbol, usdcBalance] = await Promise.all([
+  const [underlyingSymbol, usdcBalance, usdcAllowance] = await Promise.all([
     underlying.read.symbol(),
     underlying.read.balanceOf([account]),
+    underlying.read.allowance([account, tokenAddress]),
   ]);
 
   return {
@@ -63,6 +65,7 @@ export async function readWalletOverview({
     underlyingAddress,
     underlyingSymbol,
     usdcBalance,
+    usdcAllowance,
     balanceHandle,
     totalSupplyHandle,
   };
