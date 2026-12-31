@@ -31,6 +31,7 @@ import {
   type WalletOverviewData,
 } from "./wallet-data";
 import { useWalletBalanceReveal } from "./use-wallet-reveal";
+import { WalletFaucetCard, WalletWrapCard } from "./wallet-actions";
 
 const MOCK_CHAIN_ID = 31337;
 
@@ -254,7 +255,7 @@ function WalletConnected({
   tokenAddress: `0x${string}`;
   usdcAddress: `0x${string}`;
 }) {
-  const { data, isPending, isError, isFetching, refetch } = useQuery({
+  const { data, isPending, isFetching, refetch } = useQuery({
     queryKey: ["wallet-overview", chainId, tokenAddress, usdcAddress, address],
     queryFn: () => readWalletOverview({ account: address, tokenAddress }),
   });
@@ -267,7 +268,7 @@ function WalletConnected({
     );
   }
 
-  if (isError || !data) {
+  if (!data) {
     return (
       <ErrorNotice
         title="Could not read wallet data"
@@ -288,12 +289,39 @@ function WalletConnected({
   }
 
   return (
-    <WalletBalanceCard
-      key={`${address}:${tokenAddress}:${data.balanceHandle}`}
-      address={address}
-      data={data}
-      tokenAddress={tokenAddress}
-    />
+    <div className="flex flex-col gap-6">
+      <WalletBalanceCard
+        key={`${address}:${tokenAddress}:${data.balanceHandle}`}
+        address={address}
+        data={data}
+        tokenAddress={tokenAddress}
+      />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <WalletFaucetCard
+          key={`faucet:${address}:${chainId}:${tokenAddress}`}
+          address={address}
+          chainId={chainId}
+          usdcAddress={usdcAddress}
+          usdcBalance={data.usdcBalance}
+          usdcSymbol={data.underlyingSymbol}
+          onRefresh={() => refetch()}
+        />
+        <WalletWrapCard
+          key={`wrap:${address}:${chainId}:${tokenAddress}`}
+          address={address}
+          chainId={chainId}
+          tokenAddress={tokenAddress}
+          usdcAddress={usdcAddress}
+          usdcBalance={data.usdcBalance}
+          usdcAllowance={data.usdcAllowance}
+          usdcSymbol={data.underlyingSymbol}
+          tokenSymbol={data.symbol}
+          tokenDecimals={data.decimals}
+          rate={data.rate}
+          onRefresh={() => refetch()}
+        />
+      </div>
+    </div>
   );
 }
 

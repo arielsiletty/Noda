@@ -7,7 +7,15 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { nodaTokenAbi, usdcMockAbi } from "@/lib/contracts";
 import { WalletOverview } from "./wallet-overview";
+import {
+  approveUsdcForWrap,
+  FAUCET_AMOUNT,
+  mintFaucetUsdc,
+  wrapUsdc,
+  WrongChainWriteError,
+} from "./wallet-transactions";
 
 const ADDRESS_A = "0x1111111111111111111111111111111111111111";
 const ADDRESS_B = "0x2222222222222222222222222222222222222222";
@@ -18,8 +26,16 @@ const BALANCE_HANDLE =
   "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const TOTAL_SUPPLY_HANDLE =
   "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+const NEW_BALANCE_HANDLE =
+  "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
 const ZERO_HANDLE =
   "0x0000000000000000000000000000000000000000000000000000000000000000";
+const HASH_MINT =
+  "0x1000000000000000000000000000000000000000000000000000000000000000";
+const HASH_APPROVE =
+  "0x2000000000000000000000000000000000000000000000000000000000000000";
+const HASH_WRAP =
+  "0x3000000000000000000000000000000000000000000000000000000000000000";
 
 type OverviewFixture = {
   name: string;
@@ -29,6 +45,7 @@ type OverviewFixture = {
   underlyingAddress: string;
   underlyingSymbol: string;
   usdcBalance: bigint;
+  usdcAllowance: bigint;
   balanceHandle: string;
   totalSupplyHandle: string;
 };
@@ -52,11 +69,15 @@ const walletState = vi.hoisted(() => ({
     underlyingAddress: "0x5555555555555555555555555555555555555555",
     underlyingSymbol: "USDC",
     usdcBalance: 1500000000n,
+    usdcAllowance: 0n,
     balanceHandle:
       "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     totalSupplyHandle:
       "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
   } as OverviewFixture,
+  config: {} as unknown,
+  writeContract: vi.fn(),
+  waitForTransactionReceipt: vi.fn(),
   switchChain: vi.fn(),
   noop: vi.fn(),
   hasPermitData: true as boolean | undefined,
@@ -73,6 +94,7 @@ const walletState = vi.hoisted(() => ({
 
 vi.mock("wagmi", () => ({
   useAccount: () => walletState.account,
+  useConfig: () => walletState.config,
   useSwitchChain: () => ({
     mutate: walletState.switchChain,
     isPending: false,
@@ -90,26 +112,29 @@ vi.mock("wagmi", () => ({
   }),
 }));
 
-vi.mock("@/lib/contracts", () => ({
-  BSC_TESTNET_ID: 97,
-  CONTRACT_LABELS: {
-    usdcMock: "USDCMock",
-    nodaToken: "NodaToken",
-    council: "Council",
-    quarantine: "Quarantine",
-  },
-  contractAddresses: {
-    get usdcMock() {
-      return walletState.usdcAddress;
-    },
-    get nodaToken() {
-      return walletState.tokenAddress;
-    },
-    council: "0x6666666666666666666666666666666666666666",
-    quarantine: "0x7777777777777777777777777777777777777777",
-  },
-  getMissingContractKeys: () => walletState.missing,
+vi.mock("wagmi/actions", () => ({
+  writeContract: (...args: unknown[]) => walletState.writeContract(...args),
+  waitForTransactionReceipt: (...args: unknown[]) =>
+    walletState.waitForTransactionReceipt(...args),
 }));
+
+vi.mock("@/lib/contracts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/contracts")>();
+  return {
+    ...actual,
+    contractAddresses: {
+      get usdcMock() {
+        return walletState.usdcAddress;
+      },
+      get nodaToken() {
+        return walletState.tokenAddress;
+      },
+      council: "0x6666666666666666666666666666666666666666",
+      quarantine: "0x7777777777777777777777777777777777777777",
+    },
+    getMissingContractKeys: () => walletState.missing,
+  };
+});
 
 vi.mock("./wallet-data", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./wallet-data")>();
@@ -144,6 +169,16 @@ vi.mock("./wallet-zama", () => ({
     };
   },
 }));
+
+function deferred<T>() {
+  let resolve: (value: T | PromiseLike<T>) => void = () => {};
+  let reject: (reason?: unknown) => void = () => {};
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
 
 function renderWallet() {
   const client = new QueryClient({
@@ -180,9 +215,14 @@ beforeEach(() => {
     underlyingAddress: ADDRESS_USDC,
     underlyingSymbol: "USDC",
     usdcBalance: 1500000000n,
+    usdcAllowance: 0n,
     balanceHandle: BALANCE_HANDLE,
     totalSupplyHandle: TOTAL_SUPPLY_HANDLE,
   };
+  walletState.writeContract = vi.fn(async () => HASH_MINT);
+  walletState.waitForTransactionReceipt = vi.fn(async () => ({
+    status: "success",
+  }));
   walletState.switchChain = vi.fn();
   walletState.noop = vi.fn();
   walletState.hasPermitData = true;
@@ -255,7 +295,7 @@ describe("WalletOverview", () => {
     expect(screen.getByLabelText("Encrypted value hidden")).toBeTruthy();
     expect(screen.getByText(/Noda USDC/)).toBeTruthy();
     expect(screen.getAllByText("nUSDC").length).toBeGreaterThan(0);
-    expect(screen.getByText("1,500")).toBeTruthy();
+    expect(screen.getAllByText("1,500").length).toBeGreaterThan(0);
     expect(screen.getByText("1:1")).toBeTruthy();
     expect(screen.getByTitle(BALANCE_HANDLE)).toBeTruthy();
     expect(screen.getByTitle(TOTAL_SUPPLY_HANDLE)).toBeTruthy();
@@ -445,5 +485,366 @@ describe("WalletOverview", () => {
     walletState.overviewError = null;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Reveal balance")).toBeTruthy();
+  });
+
+  it("mints 1,000 test USDC, disables while pending, and refreshes the public balance", async () => {
+    connect();
+    const writeDeferred = deferred<typeof HASH_MINT>();
+    const receiptDeferred = deferred<{ status: "success" }>();
+    walletState.writeContract = vi.fn(() => writeDeferred.promise);
+    walletState.waitForTransactionReceipt = vi.fn(
+      () => receiptDeferred.promise,
+    );
+    renderWallet();
+
+    expect(
+      await screen.findByText(/Testnet only\. No real value\./),
+    ).toBeTruthy();
+    const mintButton = screen.getByRole("button", {
+      name: "Get test USDC",
+    });
+    fireEvent.click(mintButton);
+
+    expect(walletState.writeContract).toHaveBeenCalledWith(walletState.config, {
+      address: ADDRESS_USDC,
+      abi: usdcMockAbi,
+      functionName: "mint",
+      args: [ADDRESS_A, FAUCET_AMOUNT],
+      chainId: 97,
+    });
+    const walletButton = screen.getByRole("button", {
+      name: "Confirm in wallet",
+    }) as HTMLButtonElement;
+    expect(walletButton.disabled).toBe(true);
+    expect(
+      screen.getByText("Confirm the mint transaction in your wallet"),
+    ).toBeTruthy();
+
+    writeDeferred.resolve(HASH_MINT);
+    await waitFor(() =>
+      expect(screen.getByText("Waiting for mint confirmation")).toBeTruthy(),
+    );
+    const mintingButton = screen.getByRole("button", {
+      name: "Minting...",
+    }) as HTMLButtonElement;
+    expect(mintingButton.disabled).toBe(true);
+    expect(walletState.waitForTransactionReceipt).toHaveBeenCalledWith(
+      walletState.config,
+      { hash: HASH_MINT, chainId: 97 },
+    );
+
+    walletState.overview = {
+      ...walletState.overview,
+      usdcBalance: 2500000000n,
+    };
+    receiptDeferred.resolve({ status: "success" });
+    expect(await screen.findByText("1,000 USDC added")).toBeTruthy();
+    await waitFor(() =>
+      expect(walletState.overviewReads).toBeGreaterThanOrEqual(2),
+    );
+    expect(screen.getAllByText("2,500").length).toBeGreaterThan(0);
+  });
+
+  it("shows a mint error and allows retry", async () => {
+    connect();
+    walletState.writeContract = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("User rejected the request."))
+      .mockResolvedValueOnce(HASH_MINT);
+    renderWallet();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Get test USDC" }),
+    );
+    expect(await screen.findByText("Mint failed")).toBeTruthy();
+    expect(
+      screen.getByText("The wallet rejected the transaction."),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Get test USDC" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Get test USDC" }));
+    expect(await screen.findByText("1,000 USDC added")).toBeTruthy();
+    expect(walletState.writeContract).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports a reverted mint receipt", async () => {
+    connect();
+    walletState.writeContract = vi.fn(async () => HASH_MINT);
+    walletState.waitForTransactionReceipt = vi.fn(async () => ({
+      status: "reverted",
+    }));
+    renderWallet();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Get test USDC" }),
+    );
+    expect(await screen.findByText("Mint failed")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "The transaction reverted on-chain. Check the amount and try again.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("rejects empty, zero, negative, malformed, and over-balance wrap amounts before any transaction", async () => {
+    connect();
+    renderWallet();
+
+    const input = await screen.findByLabelText("Amount to wrap (USDC)");
+    fireEvent.click(screen.getByRole("button", { name: "Wrap USDC" }));
+    expect(await screen.findByText("Enter an amount to wrap.")).toBeTruthy();
+    expect(walletState.writeContract).not.toHaveBeenCalled();
+
+    const cases = [
+      ["0", "Enter an amount greater than zero."],
+      ["-5", "Enter an amount greater than zero."],
+      ["1.1234567", "Enter a valid USDC amount with up to 6 decimals."],
+      ["1500.000001", "Amount exceeds your public USDC balance."],
+    ];
+    for (const [value, message] of cases) {
+      fireEvent.change(input, { target: { value } });
+      expect(await screen.findByText(message)).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Wrap USDC" }));
+      expect(walletState.writeContract).not.toHaveBeenCalled();
+    }
+  });
+
+  it("fills the full public balance with Wrap max and computes expected nUSDC from the contract rate", async () => {
+    connect();
+    walletState.overview = { ...walletState.overview, rate: 2n };
+    renderWallet();
+
+    const input = await screen.findByLabelText("Amount to wrap (USDC)");
+    fireEvent.click(screen.getByRole("button", { name: "Wrap max" }));
+    expect((input as HTMLInputElement).value).toBe("1500");
+
+    fireEvent.change(input, { target: { value: "10" } });
+    expect(screen.getByText("5 nUSDC")).toBeTruthy();
+  });
+
+  it("approves the exact amount only when needed, then wraps with visible step progress", async () => {
+    connect();
+    const writeQueue: Array<ReturnType<typeof deferred<string>>> = [];
+    const receiptQueue: Array<
+      ReturnType<typeof deferred<{ status: "success" }>>
+    > = [];
+    walletState.writeContract = vi.fn(() => {
+      const next = deferred<string>();
+      writeQueue.push(next);
+      return next.promise;
+    });
+    walletState.waitForTransactionReceipt = vi.fn(() => {
+      const next = deferred<{ status: "success" }>();
+      receiptQueue.push(next);
+      return next.promise;
+    });
+    renderWallet();
+
+    const input = await screen.findByLabelText("Amount to wrap (USDC)");
+    fireEvent.change(input, { target: { value: "100" } });
+    expect(screen.getByText("Needed")).toBeTruthy();
+    expect(screen.getByText("100 nUSDC")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Wrap USDC" }));
+
+    await waitFor(() => expect(writeQueue).toHaveLength(1));
+    expect(
+      screen.getByText("Confirm the exact approval in your wallet"),
+    ).toBeTruthy();
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Approving...",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect((input as HTMLInputElement).disabled).toBe(true);
+    expect(walletState.writeContract.mock.calls[0][1]).toEqual({
+      address: ADDRESS_USDC,
+      abi: usdcMockAbi,
+      functionName: "approve",
+      args: [ADDRESS_TOKEN, 100_000_000n],
+      chainId: 97,
+    });
+
+    writeQueue[0].resolve(HASH_APPROVE);
+    await waitFor(() => expect(receiptQueue).toHaveLength(1));
+    expect(screen.getByText("Waiting for approval confirmation")).toBeTruthy();
+
+    receiptQueue[0].resolve({ status: "success" });
+    await waitFor(() => expect(writeQueue).toHaveLength(2));
+    expect(
+      screen.getByText("Confirm the wrap transaction in your wallet"),
+    ).toBeTruthy();
+    expect(screen.getByText("Approved")).toBeTruthy();
+    expect(walletState.writeContract.mock.calls[1][1]).toEqual({
+      address: ADDRESS_TOKEN,
+      abi: nodaTokenAbi,
+      functionName: "wrap",
+      args: [ADDRESS_A, 100_000_000n],
+      chainId: 97,
+    });
+
+    writeQueue[1].resolve(HASH_WRAP);
+    await waitFor(() => expect(receiptQueue).toHaveLength(2));
+    expect(screen.getByText("Waiting for wrap confirmation")).toBeTruthy();
+    receiptQueue[1].resolve({ status: "success" });
+
+    expect(await screen.findByText("Wrap confirmed")).toBeTruthy();
+    expect(screen.getByText("Confirmed")).toBeTruthy();
+    expect(screen.getByText(/Select Reveal balance/)).toBeTruthy();
+    await waitFor(() =>
+      expect(walletState.overviewReads).toBeGreaterThanOrEqual(2),
+    );
+  });
+
+  it("skips approval when the current allowance already covers the amount", async () => {
+    connect();
+    walletState.overview = {
+      ...walletState.overview,
+      usdcAllowance: 500_000_000n,
+    };
+    walletState.writeContract = vi.fn(async () => HASH_WRAP);
+    renderWallet();
+
+    const input = await screen.findByLabelText("Amount to wrap (USDC)");
+    fireEvent.change(input, { target: { value: "100" } });
+    expect(screen.getByText("Not needed")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Wrap USDC" }));
+
+    expect(await screen.findByText("Wrap confirmed")).toBeTruthy();
+    expect(walletState.writeContract).toHaveBeenCalledTimes(1);
+    expect(walletState.writeContract.mock.calls[0][1]).toEqual({
+      address: ADDRESS_TOKEN,
+      abi: nodaTokenAbi,
+      functionName: "wrap",
+      args: [ADDRESS_A, 100_000_000n],
+      chainId: 97,
+    });
+  });
+
+  it("stops after an approval error and does not send wrap", async () => {
+    connect();
+    walletState.writeContract = vi.fn(async () => {
+      throw new Error("User rejected the request.");
+    });
+    renderWallet();
+
+    const input = await screen.findByLabelText("Amount to wrap (USDC)");
+    fireEvent.change(input, { target: { value: "100" } });
+    fireEvent.click(screen.getByRole("button", { name: "Wrap USDC" }));
+
+    expect(await screen.findByText("Approval failed")).toBeTruthy();
+    expect(
+      screen.getByText("The wallet rejected the transaction."),
+    ).toBeTruthy();
+    expect(walletState.writeContract).toHaveBeenCalledTimes(1);
+    expect(walletState.writeContract.mock.calls[0][1]).toMatchObject({
+      functionName: "approve",
+    });
+    expect(screen.getByRole("button", { name: "Wrap USDC" })).toBeTruthy();
+    expect(screen.getByText("Failed")).toBeTruthy();
+    expect(screen.getByText("Waiting")).toBeTruthy();
+  });
+
+  it("shows a wrap error after approval and refreshes wallet data", async () => {
+    connect();
+    let callCount = 0;
+    walletState.writeContract = vi.fn(async () => {
+      callCount += 1;
+      if (callCount === 1) return HASH_APPROVE;
+      throw new Error("execution reverted");
+    });
+    renderWallet();
+
+    const input = await screen.findByLabelText("Amount to wrap (USDC)");
+    fireEvent.change(input, { target: { value: "100" } });
+    fireEvent.click(screen.getByRole("button", { name: "Wrap USDC" }));
+
+    expect(await screen.findByText("Wrap failed")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "The transaction reverted on-chain. Check the amount and try again.",
+      ),
+    ).toBeTruthy();
+    expect(walletState.writeContract).toHaveBeenCalledTimes(2);
+    expect(
+      walletState.writeContract.mock.calls.map(
+        (call) => (call[1] as { functionName: string }).functionName,
+      ),
+    ).toEqual(["approve", "wrap"]);
+    expect(screen.getByText("Approved")).toBeTruthy();
+    await waitFor(() =>
+      expect(walletState.overviewReads).toBeGreaterThanOrEqual(2),
+    );
+    expect(screen.getByRole("button", { name: "Wrap USDC" })).toBeTruthy();
+  });
+
+  it("guides the user to reveal the updated balance after a wrap and clears the stale revealed value", async () => {
+    connect();
+    walletState.overview = {
+      ...walletState.overview,
+      usdcAllowance: 100_000_000n,
+    };
+    walletState.decryptData = { [BALANCE_HANDLE]: 1234560000n };
+    walletState.writeContract = vi.fn(async () => HASH_WRAP);
+    renderWallet();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Reveal balance" }),
+    );
+    expect(await screen.findByText("1,234.56")).toBeTruthy();
+
+    walletState.overview = {
+      ...walletState.overview,
+      usdcBalance: 1400000000n,
+      usdcAllowance: 0n,
+      balanceHandle: NEW_BALANCE_HANDLE,
+    };
+    walletState.decryptData = { [NEW_BALANCE_HANDLE]: 1990000000n };
+
+    const input = screen.getByLabelText("Amount to wrap (USDC)");
+    fireEvent.change(input, { target: { value: "100" } });
+    fireEvent.click(screen.getByRole("button", { name: "Wrap USDC" }));
+
+    expect(await screen.findByText("Wrap confirmed")).toBeTruthy();
+    expect(screen.getByText(/Select Reveal balance/)).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByLabelText("Encrypted value hidden")).toBeTruthy(),
+    );
+    expect(screen.queryByText("1,234.56")).toBeNull();
+    expect(screen.getByTitle(NEW_BALANCE_HANDLE)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reveal balance" }));
+    expect(await screen.findByText("1,990")).toBeTruthy();
+  });
+
+  it("asserts chain 97 before sending any write", async () => {
+    await expect(
+      mintFaucetUsdc({
+        config: walletState.config as never,
+        chainId: 1,
+        usdcAddress: ADDRESS_USDC,
+        account: ADDRESS_A,
+      }),
+    ).rejects.toBeInstanceOf(WrongChainWriteError);
+    await expect(
+      approveUsdcForWrap({
+        config: walletState.config as never,
+        chainId: undefined,
+        usdcAddress: ADDRESS_USDC,
+        spender: ADDRESS_TOKEN,
+        amount: 100_000_000n,
+      }),
+    ).rejects.toBeInstanceOf(WrongChainWriteError);
+    await expect(
+      wrapUsdc({
+        config: walletState.config as never,
+        chainId: 1,
+        tokenAddress: ADDRESS_TOKEN,
+        account: ADDRESS_A,
+        amount: 100_000_000n,
+      }),
+    ).rejects.toBeInstanceOf(WrongChainWriteError);
+    expect(walletState.writeContract).not.toHaveBeenCalled();
   });
 });
