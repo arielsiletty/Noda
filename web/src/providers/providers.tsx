@@ -8,6 +8,7 @@ import { web } from "@zama-fhe/sdk/web";
 import { type ReactNode, useState } from "react";
 import { WagmiProvider, createConfig, http, injected } from "wagmi";
 import { bscTestnet } from "wagmi/chains";
+import { PersonaProvider } from "@/features/demo/persona-context";
 
 const rpcUrl =
   process.env.NEXT_PUBLIC_BSC_TESTNET_RPC_URL ?? bscTestnetFhe.network;
@@ -35,7 +36,9 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
-        <ZamaProvider config={zamaConfig}>{children}</ZamaProvider>
+        <ZamaProvider config={zamaConfig}>
+          <PersonaProvider>{children}</PersonaProvider>
+        </ZamaProvider>
       </QueryClientProvider>
     </WagmiProvider>
   );

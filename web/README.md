@@ -24,6 +24,8 @@ Versions are pinned to the combination selected in the Task 01 compatibility spi
 | `@zama-fhe/react-sdk`                     | `3.10.0`           |
 | `eslint`, `eslint-config-next`            | `9.39.5`, `16.5.3` |
 | `prettier`, `prettier-plugin-tailwindcss` | `3.10.3`, `0.8.1`  |
+| `vitest`, `jsdom`                         | `5.1.2`, `31.3.0`  |
+| `@testing-library/react`, `dom`           | `16.3.3`, `10.4.1` |
 
 TypeScript is pinned to `5.9.3`, the latest stable release accepted by the `eslint-config-next@16.5.3` toolchain (`typescript-eslint@8.56.0` accepts TypeScript below `6.0.0`). TypeScript `7.1.2` remains in use in `contracts/` and is the version in the official Zama example, but it conflicts with the lint stack required for this workspace.
 
@@ -39,6 +41,7 @@ Run commands from `web/`:
 | `build`     | `next build`         | Create the production build             |
 | `start`     | `next start`         | Serve the production build              |
 | `lint`      | `eslint .`           | Run ESLint with the Next.js flat config |
+| `test`      | `vitest run`         | Run unit and component tests            |
 | `typecheck` | `tsc --noEmit`       | Check strict TypeScript types           |
 | `format`    | `prettier --write .` | Format source and docs                  |
 
@@ -67,6 +70,7 @@ web/
     components/          # shell, navigation, and screen helpers
       ui/                # shared design-system components
     features/            # feature-specific components and hooks per screen
+      demo/              # personas, PersonaProvider, switcher, hints, tests
     config/deployments/  # generated chain 97 address JSON
     lib/                 # contract configuration, formatters, ABIs
       contracts/         # generated ABIs, typed addresses, viem client and helpers
@@ -79,7 +83,7 @@ The five route pages are honest T7.3 scaffolds that preview the paper-ledger pat
 
 `src/providers/providers.tsx` is a Client Component that wraps the app in wagmi (chain 97, injected connector, `NEXT_PUBLIC_BSC_TESTNET_RPC_URL` or the `https://bsc-testnet.bnbchain.org` fallback), React Query, and `ZamaProvider` with the `@zama-fhe/sdk/chains` BSC testnet preset and the `web()` relayer. The root layout stays a Server Component and only renders `<Providers>`. All `@zama-fhe/*` imports live inside the `"use client"` provider file.
 
-`src/components/connect-button.tsx` handles connect, disconnect, wrong-network detection, and switching to BNB Smart Chain Testnet (chain 97), using the shared `AddressBadge`, `Button`, `ErrorNotice`, and `StatusPill` components. The root layout mounts the application shell with the network pill, wallet control, five-route navigation, and a `data-slot="persona-switcher"` mount point for T7.5. The Zama provider initialization does not request an `eth_requestAccounts` prompt on page load.
+`src/components/connect-button.tsx` handles connect, disconnect, wrong-network detection, and switching to BNB Smart Chain Testnet (chain 97), using the shared `AddressBadge`, `Button`, `ErrorNotice`, and `StatusPill` components. The root layout mounts the application shell with the network pill, wallet control, five-route navigation, and the `PersonaSwitcher` in the `data-slot="persona-switcher"` slot. The Zama provider initialization does not request an `eth_requestAccounts` prompt on page load.
 
 ## Design system
 
@@ -88,6 +92,40 @@ The five route pages are honest T7.3 scaffolds that preview the paper-ledger pat
 Shared components live in `src/components/ui/`: `Button`, `Card`, `Input`, `AddressBadge`, `HandleBadge`, `StatusPill`, `TxStatus`, `EmptyState`, `Spinner`, `ErrorNotice`, `ConfirmDialog`, `Tabs`, `TableView`, `QuorumMeter`, `Lamp`, `EncryptedValue`, and `TracePanel`. The design rules and delivery gate live in `docs/design/web-ui.md`.
 
 `src/components/app-shell.tsx` and `src/components/main-nav.tsx` provide the top bar, skip link, active-route navigation for `/wallet`, `/council`, `/trace`, `/exchange`, and `/explorer`, and the testnet footer disclaimer. `public/logo.png` is the unchanged brand asset copied from `assets/logo.png`.
+
+## Demo mode personas
+
+Demo mode uses four testnet roles defined in `src/features/demo/personas.ts`:
+
+| Persona      | Role                                                                 |
+| ------------ | -------------------------------------------------------------------- |
+| Victim       | Holds the opening funds and sends the first transfer to the Thief.   |
+| Thief        | Receives the opening transfer and splits funds to other accounts.    |
+| Intermediary | Adds hops between the Thief and the Exchange so the trail is public. |
+| Exchange     | Screens incoming deposits and reviews clean proofs.                  |
+
+`PersonaProvider` in `src/features/demo/persona-context.tsx` exposes `persona`, `address`, `setPersona`, `assignAddress`, `assignments`, `sessionKey`, and `clearAssignment`. It maps wallet addresses to personas, saves only the addresses in `localStorage` under `noda:demo-personas:v1:<chainId>`, and rejects assigning one address to two personas. No private keys or mnemonics are stored, bundled, or requested. `sessionKey` combines the connected chain ID and address so Tasks 08 to 10 can reset persona-derived private state when either changes.
+
+The top bar shows the active persona name and address badge, and the strip below the header shows persona guidance for the current screen. `PersonaHint` tailors its guidance for each route, including the Exchange deposit flow on `/exchange`.
+
+Demo guardrails:
+
+- Personas can be assigned and selected only on chain 97 (BNB Smart Chain Testnet) or localhost chain 31337. On any other chain the persona dialog explains how to switch and hides assignment actions.
+- The "Testnet demo, no real value" badge is visible in the shell.
+- Changing the wallet account or network updates the persona indicator immediately and rotates `sessionKey`.
+
+### Four-account demo setup
+
+The app expects the presenter to provide four testnet accounts from their own wallet. It never creates or imports accounts for you.
+
+1. In your browser wallet (for example MetaMask), create four new accounts used only for this demo and label them Victim, Thief, Intermediary, and Exchange. Do not use personal accounts, and never put private keys or recovery phrases in the repository, `.env` files, or the app.
+2. Switch the wallet to BNB Smart Chain Testnet (chain 97) and fund each demo account with testnet BNB from a BSC testnet faucet for gas. Later screens also need test USDC on each account; use the task flows once contracts are configured.
+3. Start the app with `npm run dev` or `npm run build && npm run start`, connect the wallet with an injected wallet, and open Demo personas in the top bar.
+4. For each account, switch to it in the wallet, then use Assign current address beside the matching persona. If an address is already assigned, the dialog shows an error; remove its existing assignment before moving it to another persona.
+5. Switch accounts in the wallet to drive the demo. The persona name, address badge, and screen hint follow the active account. Selecting a persona that is assigned to another account shows a switch prompt, and Ask wallet to switch account calls `wallet_requestPermissions` when the wallet supports it.
+6. Mappings persist across reloads per chain in `localStorage`. Clear site data to reset all mappings. Removing an assignment in the dialog clears that persona immediately.
+
+Tests cover address normalization, duplicate prevention, per-chain persistence, chain guardrails, session key rotation on account and chain changes, and the switcher dialog. Run them with `cd web && npm test`.
 
 ## Contract configuration and ABIs
 
