@@ -1,0 +1,89 @@
+import type { ReactNode } from "react";
+import { BlockedIcon, CheckIcon, InfoIcon } from "./icons";
+import { StatusPill } from "./status-pill";
+
+export type LampStatus = "idle" | "clean" | "tainted";
+
+const config = {
+  idle: {
+    title: "Awaiting screening",
+    detail: "Screen a deposit to reveal a clean or tainted result.",
+    color: "text-ink-muted",
+    Icon: InfoIcon,
+  },
+  clean: {
+    title: "Clean",
+    detail: "Within the dust threshold.",
+    color: "text-status-clean",
+    Icon: CheckIcon,
+  },
+  tainted: {
+    title: "Tainted",
+    detail: "Blocked. The transfer carries value above the dust threshold.",
+    color: "text-status-dirty",
+    Icon: BlockedIcon,
+  },
+} as const;
+
+export function Lamp({
+  status,
+  title,
+  detail,
+  timestamp,
+  stale = false,
+  action,
+  className = "",
+}: {
+  status: LampStatus;
+  title?: string;
+  detail?: string;
+  timestamp?: string;
+  stale?: boolean;
+  action?: ReactNode;
+  className?: string;
+}) {
+  const item = config[status];
+  const Icon = item.Icon;
+
+  return (
+    <section
+      aria-live="polite"
+      className={`flex flex-col gap-4 rounded-card border border-rule bg-canvas p-6 ${className}`.trim()}
+    >
+      <div className="flex items-start gap-4">
+        <Icon className={`mt-1 h-8 w-8 shrink-0 ${item.color}`} />
+        <div className="min-w-0">
+          <p className={`text-2xl font-semibold ${item.color}`}>
+            {title ?? item.title}
+          </p>
+          <p className="mt-1 max-w-prose text-sm text-ink-muted">
+            {detail ?? item.detail}
+          </p>
+        </div>
+      </div>
+
+      {stale ? (
+        <div className="flex flex-col gap-2 border-t border-rule pt-3">
+          <StatusPill tone="wait" className="self-start">
+            Stale result
+          </StatusPill>
+          <p className="text-sm text-ink">
+            A later transfer changed this state. Screen again for a current
+            result.
+          </p>
+        </div>
+      ) : null}
+
+      {timestamp || action ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-3">
+          {timestamp ? (
+            <p className="text-xs text-ink-muted">{timestamp}</p>
+          ) : (
+            <span />
+          )}
+          {action}
+        </div>
+      ) : null}
+    </section>
+  );
+}

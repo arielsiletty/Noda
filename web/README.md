@@ -56,30 +56,36 @@ cp .env.example .env.local
 
 ```text
 web/
+  public/logo.png        # unchanged copy of assets/logo.png
   src/
     app/                 # routes and root layout (Server Components by default)
-      wallet/            # screen route scaffold
-      council/           # screen route scaffold
-      trace/             # screen route scaffold
-      exchange/          # screen route scaffold
-      explorer/          # screen route scaffold
-    components/          # shared UI, design system components go in components/ui/
+      wallet/            # /wallet
+      council/           # /council
+      trace/             # /trace
+      exchange/          # /exchange
+      explorer/          # /explorer
+    components/          # shell, navigation, and screen helpers
+      ui/                # shared design-system components
     features/            # feature-specific components and hooks per screen
     lib/                 # contract configuration, formatters, ABIs
     providers/           # client-only wagmi, React Query, and Zama providers
 ```
 
-The route folders are placeholders until Tasks 08 to 10 add the screens.
+The five route pages are honest T7.3 scaffolds that preview the paper-ledger patterns; Tasks 08 to 10 replace the empty states with live contract data and actions.
 
 ## Providers and wallet connection
 
 `src/providers/providers.tsx` is a Client Component that wraps the app in wagmi (chain 97, injected connector, `NEXT_PUBLIC_BSC_TESTNET_RPC_URL` or the `https://bsc-testnet.bnbchain.org` fallback), React Query, and `ZamaProvider` with the `@zama-fhe/sdk/chains` BSC testnet preset and the `web()` relayer. The root layout stays a Server Component and only renders `<Providers>`. All `@zama-fhe/*` imports live inside the `"use client"` provider file.
 
-`src/components/connect-button.tsx` handles connect, disconnect, wrong-network detection, and switching to BNB Smart Chain Testnet (chain 97). The Zama provider initialization does not request an `eth_requestAccounts` prompt on page load.
+`src/components/connect-button.tsx` handles connect, disconnect, wrong-network detection, and switching to BNB Smart Chain Testnet (chain 97), using the shared `AddressBadge`, `Button`, `ErrorNotice`, and `StatusPill` components. The root layout mounts the application shell with the network pill, wallet control, five-route navigation, and a `data-slot="persona-switcher"` mount point for T7.5. The Zama provider initialization does not request an `eth_requestAccounts` prompt on page load.
 
-## Tailwind CSS
+## Design system
 
-Tailwind CSS 4 is configured through `postcss.config.mjs` and `src/app/globals.css` using the CSS-first `@import "tailwindcss"` entry. The root layout uses Tailwind utilities for the paper canvas and ink colors. Full theme tokens and typography land in Task 07.3.
+`src/app/globals.css` defines the paper-ledger theme tokens with Tailwind CSS 4: `#fafafa` canvas, `#ffffff` surface, `#dddddd` rule, ink and muted text, brand ink, lime accent, and semantic clean/dirty/wait status colors, plus the 12/14/16/20/28/40 type scale and 8px/4px radii. `src/app/layout.tsx` loads Public Sans for UI and IBM Plex Mono for addresses, handles, and hashes through `next/font/google`.
+
+Shared components live in `src/components/ui/`: `Button`, `Card`, `Input`, `AddressBadge`, `HandleBadge`, `StatusPill`, `TxStatus`, `EmptyState`, `Spinner`, `ErrorNotice`, `ConfirmDialog`, `Tabs`, `TableView`, `QuorumMeter`, `Lamp`, `EncryptedValue`, and `TracePanel`. The design rules and delivery gate live in `docs/design/web-ui.md`.
+
+`src/components/app-shell.tsx` and `src/components/main-nav.tsx` provide the top bar, skip link, active-route navigation for `/wallet`, `/council`, `/trace`, `/exchange`, and `/explorer`, and the testnet footer disclaimer. `public/logo.png` is the unchanged brand asset copied from `assets/logo.png`.
 
 ## Security headers
 
