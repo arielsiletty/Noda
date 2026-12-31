@@ -34,6 +34,9 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
     /// @notice Thrown when a caller other than the transfer recipient tries to screen it.
     error NotTransferRecipient(uint64 txId, address caller);
 
+    /// @notice Thrown when proveClean is called with the zero address as verifier.
+    error InvalidVerifier();
+
     /// @notice Thrown when opening a second case on the same origin transfer.
     error CaseAlreadyOpen(uint64 originTx);
 
@@ -165,6 +168,9 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
 
     /// @notice Emitted when the recipient of a transfer obtains its encrypted clean/dirty result.
     event Screened(uint64 indexed txId, ebool clean);
+
+    /// @notice Emitted when a wallet owner proves its clean/dirty status to a chosen verifier.
+    event CleanProof(address indexed owner, address indexed verifier, ebool clean);
 
     /// @notice Emitted when a wallet returns its dirty balance to the quarantine address.
     event DirtyReturned(
@@ -463,6 +469,26 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
         FHE.allowThis(clean);
         FHE.allow(clean, msg.sender);
         emit Screened(txId, clean);
+    }
+
+    /// @notice Proves to `verifier` whether the caller's wallet dirty balance is at or below {DUST}.
+    /// @dev The result is `true` iff `dirty[msg.sender] <= DUST` (same inclusive threshold as
+    ///      {screenTransfer}). Only `verifier` receives ACL access to the fresh result handle; when
+    ///      `verifier == msg.sender` the owner can read their own result, while a proof issued to a
+    ///      third party is not decryptable by the owner. No balance or dirty handle access is granted.
+    ///      A wallet with an uninitialized dirty handle is lazily initialized to encrypted zero.
+    /// @param verifier Address allowed to decrypt the returned yes/no result; must not be zero.
+    /// @return clean Encrypted boolean that is true iff the caller's dirty balance is at or below {DUST}.
+    function proveClean(address verifier) external returns (ebool clean) {
+        if (verifier == address(0)) {
+            revert InvalidVerifier();
+        }
+
+        euint64 dirty = _dirtyOf(msg.sender);
+        clean = FHE.le(dirty, DUST);
+        FHE.allowThis(clean);
+        FHE.allow(clean, verifier);
+        emit CleanProof(msg.sender, verifier, clean);
     }
 
     /// @notice Sends the caller's entire encrypted dirty balance to the quarantine address.
