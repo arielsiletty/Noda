@@ -71,19 +71,26 @@ web/
       ui/                # shared design-system components
     features/            # feature-specific components and hooks per screen
       demo/              # personas, PersonaProvider, switcher, hints, tests
+      wallet/            # wallet overview reads, reveal state machine, tests
     config/deployments/  # generated chain 97 address JSON
     lib/                 # contract configuration, formatters, ABIs
       contracts/         # generated ABIs, typed addresses, viem client and helpers
     providers/           # client-only wagmi, React Query, and Zama providers
 ```
 
-The five route pages are honest T7.3 scaffolds that preview the paper-ledger patterns; Tasks 08 to 10 replace the empty states with live contract data and actions.
+`/wallet` now renders the T8.1 wallet overview and explicit balance reveal. The other four route pages remain honest T7.3 scaffolds until Tasks 08 to 10 replace their empty states with live contract data and actions.
 
 ## Providers and wallet connection
 
-`src/providers/providers.tsx` is a Client Component that wraps the app in wagmi (chain 97, injected connector, `NEXT_PUBLIC_BSC_TESTNET_RPC_URL` or the `https://bsc-testnet.bnbchain.org` fallback), React Query, and `ZamaProvider` with the `@zama-fhe/sdk/chains` BSC testnet preset and the `web()` relayer. The root layout stays a Server Component and only renders `<Providers>`. All `@zama-fhe/*` imports live inside the `"use client"` provider file.
+`src/providers/providers.tsx` is a Client Component that wraps the app in wagmi (chain 97, injected connector, `NEXT_PUBLIC_BSC_TESTNET_RPC_URL` or the `https://bsc-testnet.bnbchain.org` fallback), React Query, and `ZamaProvider` with the `@zama-fhe/sdk/chains` BSC testnet preset and the `web()` relayer. The root layout stays a Server Component and only renders `<Providers>`. All `@zama-fhe/*` imports live inside `"use client"` files: the provider and `src/features/wallet/wallet-zama.ts`.
 
 `src/components/connect-button.tsx` handles connect, disconnect, wrong-network detection, and switching to BNB Smart Chain Testnet (chain 97), using the shared `AddressBadge`, `Button`, `ErrorNotice`, and `StatusPill` components. The root layout mounts the application shell with the network pill, wallet control, five-route navigation, and the `PersonaSwitcher` in the `data-slot="persona-switcher"` slot. The Zama provider initialization does not request an `eth_requestAccounts` prompt on page load.
+
+## Wallet overview and reveal
+
+`src/features/wallet/wallet-overview.tsx` is the `"use client"` feature rendered by the `src/app/wallet/page.tsx` Server Component. It reads public token metadata and handles without a signature (`name`, `symbol`, `decimals`, `rate`, `underlying` and its symbol, USDCMock `balanceOf`, `confidentialBalanceOf`, and `confidentialTotalSupply`). The encrypted nUSDC balance stays masked with `EncryptedValue` until the user clicks `Reveal balance`; only then does the feature check `useHasPermit`, request a permit once with `useGrantPermit` if needed, and decrypt the balance handle with `useDecryptValues`. The decrypted value is formatted at render time, clears on `Hide`, and resets when the wallet address, chain ID, or token address changes.
+
+Empty states cover a disconnected wallet, wrong network with a switch CTA, missing chain 97 deployment addresses, and the chain 31337 `Mock` state (mock contracts are not deployed in this repository yet). The chain badge shows `Live` on chain 97 and `Mock` on chain 31337. The browser must never prompt for a signature on page load.
 
 ## Design system
 
