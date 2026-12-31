@@ -5,6 +5,7 @@ import { ConnectButton } from "@/components/connect-button";
 import { ContractConfigBanner } from "@/components/contract-config-banner";
 import { MainNav } from "@/components/main-nav";
 import { StatusPill } from "@/components/ui";
+import { PersonaHint, PersonaSwitcher } from "@/features/demo";
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
@@ -34,7 +35,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
 
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <div data-slot="persona-switcher" />
+            <div data-slot="persona-switcher">
+              <PersonaSwitcher />
+            </div>
             <StatusPill tone="neutral">
               BNB Smart Chain Testnet, chain 97
             </StatusPill>
@@ -45,6 +48,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <MainNav />
         </div>
       </header>
+
+      <PersonaHint />
 
       <ContractConfigBanner />
 
