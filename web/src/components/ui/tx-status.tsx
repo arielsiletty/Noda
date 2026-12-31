@@ -2,31 +2,64 @@ import { BlockedIcon, CheckIcon, ClockIcon } from "./icons";
 import { ErrorNotice } from "./error-notice";
 
 export type TxStatusState =
-  "encrypting" | "confirming" | "pending-decryption" | "done" | "failed";
+  | "encrypting"
+  | "confirming"
+  | "pending"
+  | "pending-decryption"
+  | "done"
+  | "failed";
 
-type FailedStep = "encrypting" | "confirming" | "pending-decryption";
+type FailedStep = "encrypting" | "confirming" | "pending";
 
-const steps = [
-  { key: "encrypting", label: "Encrypting" },
-  { key: "confirming", label: "Confirming" },
-  { key: "pending-decryption", label: "Pending decryption" },
-  { key: "done", label: "Done" },
-] as const;
+export type TxStatusVariant = "decryption" | "transfer";
+
+const stepSets = {
+  decryption: [
+    { key: "encrypting", label: "Encrypting" },
+    { key: "confirming", label: "Confirming" },
+    { key: "pending-decryption", label: "Pending decryption" },
+    { key: "done", label: "Done" },
+  ],
+  transfer: [
+    { key: "encrypting", label: "Encrypting" },
+    { key: "confirming", label: "Confirming" },
+    { key: "pending", label: "Pending" },
+    { key: "done", label: "Confirmed" },
+  ],
+} as const;
 
 export function TxStatus({
   state,
   failedAt,
   error,
+  errorTitle = "Transaction failed",
+  variant = "decryption",
   className = "",
 }: {
   state: TxStatusState;
   failedAt?: FailedStep;
   error?: string;
+  errorTitle?: string;
+  variant?: TxStatusVariant;
   className?: string;
 }) {
-  const activeIndex = steps.findIndex((step) => step.key === state);
-  const failedIndex = failedAt
-    ? steps.findIndex((step) => step.key === failedAt)
+  const steps = stepSets[variant];
+  const canonicalState =
+    variant === "transfer" && state === "pending-decryption"
+      ? "pending"
+      : variant === "decryption" && state === "pending"
+        ? "pending-decryption"
+        : state;
+  const canonicalFailedAt =
+    failedAt === "pending" && variant === "decryption"
+      ? "pending-decryption"
+      : failedAt;
+  const activeIndex =
+    canonicalState === "failed"
+      ? -1
+      : steps.findIndex((step) => step.key === canonicalState);
+  const failedIndex = canonicalFailedAt
+    ? steps.findIndex((step) => step.key === canonicalFailedAt)
     : -1;
 
   return (
@@ -36,12 +69,15 @@ export function TxStatus({
         className="flex flex-wrap items-center gap-x-2 gap-y-2"
       >
         {steps.map((step, index) => {
-          const isCurrent = state !== "done" && activeIndex === index;
+          const isCurrent =
+            canonicalState !== "done" &&
+            canonicalState !== "failed" &&
+            activeIndex === index;
           const isComplete =
-            state === "done" ||
+            canonicalState === "done" ||
             activeIndex > index ||
-            (state === "failed" && failedIndex > index);
-          const isFailed = state === "failed" && index === failedIndex;
+            (canonicalState === "failed" && failedIndex > index);
+          const isFailed = canonicalState === "failed" && index === failedIndex;
 
           let tone = "border-rule text-ink-muted";
           let icon = null;
@@ -66,19 +102,19 @@ export function TxStatus({
                 />
               ) : null}
               <span
-                aria-current={isCurrent ? "step" : undefined}
+                aria-current={isCurrent || isFailed ? "step" : undefined}
                 className={`inline-flex items-center gap-1.5 rounded-chip border px-2 py-1 text-xs font-medium ${tone}`}
               >
                 {icon}
-                <span>{step.label}</span>
+                <span>{isFailed ? "Failed" : step.label}</span>
               </span>
             </li>
           );
         })}
       </ol>
 
-      {state === "failed" ? (
-        <ErrorNotice title="Transaction failed">
+      {canonicalState === "failed" ? (
+        <ErrorNotice title={errorTitle}>
           {error ??
             "The transaction did not complete. Check your wallet and try again."}
         </ErrorNotice>

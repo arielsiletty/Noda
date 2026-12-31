@@ -1,5 +1,23 @@
-import type { Address, Hex } from "viem";
-import { getNodaTokenContract, getUsdcMockContract } from "@/lib/contracts";
+import type { Address, Hash, Hex } from "viem";
+import {
+  getNodaTokenContract,
+  getUsdcMockContract,
+  nodaTokenAbi,
+  publicClient,
+} from "@/lib/contracts";
+
+const INCOMING_TRANSFER_LOOKBACK_BLOCKS = 10_000n;
+const INCOMING_LOG_CHUNK_BLOCKS = 5_000n;
+const MAX_INCOMING_TRANSFERS = 20;
+
+export type IncomingTransfer = {
+  transferId: bigint;
+  from: Address;
+  to: Address;
+  blockNumber: bigint;
+  logIndex: number;
+  transactionHash: Hash;
+};
 
 export type WalletOverviewData = {
   name: string;
@@ -69,4 +87,66 @@ export async function readWalletOverview({
     balanceHandle,
     totalSupplyHandle,
   };
+}
+
+export async function readIncomingTransfers({
+  account,
+  tokenAddress,
+  lookbackBlocks = INCOMING_TRANSFER_LOOKBACK_BLOCKS,
+}: {
+  account: Address;
+  tokenAddress: Address;
+  lookbackBlocks?: bigint;
+}): Promise<IncomingTransfer[]> {
+  const latest = await publicClient.getBlockNumber();
+  const start = latest > lookbackBlocks ? latest - lookbackBlocks + 1n : 0n;
+  const logs = [];
+
+  for (
+    let cursor = start;
+    cursor <= latest;
+    cursor += INCOMING_LOG_CHUNK_BLOCKS
+  ) {
+    const chunkEnd = cursor + INCOMING_LOG_CHUNK_BLOCKS - 1n;
+    const toBlock = chunkEnd > latest ? latest : chunkEnd;
+    const chunk = await publicClient.getContractEvents({
+      address: tokenAddress,
+      abi: nodaTokenAbi,
+      eventName: "Logged",
+      args: { to: account },
+      fromBlock: cursor,
+      toBlock,
+    });
+    logs.push(...chunk);
+    if (toBlock >= latest) break;
+  }
+
+  const transfers: IncomingTransfer[] = [];
+  for (const log of logs) {
+    const args = log.args as
+      { transferId?: unknown; from?: unknown; to?: unknown } | undefined;
+    if (
+      !args ||
+      typeof args.transferId !== "bigint" ||
+      typeof args.from !== "string" ||
+      typeof args.to !== "string"
+    ) {
+      continue;
+    }
+    transfers.push({
+      transferId: args.transferId,
+      from: args.from as Address,
+      to: args.to as Address,
+      blockNumber: log.blockNumber,
+      logIndex: log.logIndex,
+      transactionHash: log.transactionHash,
+    });
+  }
+
+  return transfers
+    .sort((a, b) => {
+      if (a.blockNumber === b.blockNumber) return b.logIndex - a.logIndex;
+      return a.blockNumber > b.blockNumber ? -1 : 1;
+    })
+    .slice(0, MAX_INCOMING_TRANSFERS);
 }

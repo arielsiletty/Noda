@@ -119,6 +119,7 @@ export function useWalletBalanceReveal({
 
   return {
     state,
+    rawValue: state === "revealed" ? decrypted : null,
     value:
       decrypted === null
         ? undefined
