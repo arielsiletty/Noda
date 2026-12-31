@@ -82,6 +82,17 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
         bool traced;
     }
 
+    /// @dev Outcome of the shared trace eligibility check used by both {trace} and {isTraceable}.
+    enum TraceStatus {
+        Ok,
+        CaseNotActive,
+        UnknownTransfer,
+        AddressNotOnTrace,
+        TraceOutOfOrder,
+        TransferSkipped,
+        TransferAfterCaseOpen
+    }
+
     /// @notice Address of the council contract authorized to open and clear cases.
     address public immutable council;
 
@@ -226,6 +237,19 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
         return cases[caseId].active;
     }
 
+    /// @notice Returns whether tracing has started for `caseId` (false for unknown or untraced cases).
+    function caseTraced(uint256 caseId) external view returns (bool) {
+        return cases[caseId].traced;
+    }
+
+    /// @notice Returns whether {trace} would accept `(caseId, txId)` right now.
+    /// @dev Mirrors every {trace} validation through the shared {_validateTrace} helper. This view never
+    ///      reverts for ineligible inputs and never grants ACL access to any ciphertext.
+    function isTraceable(uint256 caseId, uint64 txId) external view returns (bool) {
+        (TraceStatus status, , , ) = _validateTrace(caseId, txId);
+        return status == TraceStatus.Ok;
+    }
+
     /// @notice Returns the raw ciphertext handle of `account`'s unapplied taint debt for `caseId`.
     /// @dev A zero handle means no debt was ever recorded for that case/account pair. The handle never
     ///      grants decryption rights to any account.
@@ -287,30 +311,33 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
     ///      `min(t.amount, debt[caseId][from])`; no caller receives ACL access to any ciphertext. Marks the
     ///      case `traced` (blocking MVP clearing) and emits {Applied} via {_apply} before {Traced}.
     function trace(uint256 caseId, uint64 txId) external {
-        Case storage kase = cases[caseId];
-        if (!kase.active) {
+        (
+            TraceStatus status,
+            Transfer storage t,
+            uint64 senderCursor,
+            uint64 openedAtTx
+        ) = _validateTrace(caseId, txId);
+
+        if (status == TraceStatus.CaseNotActive) {
             revert CaseNotActive(caseId);
         }
-        if (txId == 0 || txId > transferCount) {
+        if (status == TraceStatus.UnknownTransfer) {
             revert UnknownTransfer(txId);
         }
-
-        Transfer storage t = _transfers[txId];
-        uint64 senderCursor = cursor[caseId][t.from];
-        if (senderCursor == 0) {
+        if (status == TraceStatus.AddressNotOnTrace) {
             revert AddressNotOnTrace(caseId, t.from);
         }
-        if (txId <= senderCursor) {
+        if (status == TraceStatus.TraceOutOfOrder) {
             revert TraceOutOfOrder(txId, senderCursor);
         }
-        if (t.prevOut > senderCursor) {
+        if (status == TraceStatus.TransferSkipped) {
             revert TransferSkipped(txId, senderCursor);
         }
-        if (txId >= kase.openedAtTx) {
-            revert TransferAfterCaseOpen(txId, kase.openedAtTx);
+        if (status == TraceStatus.TransferAfterCaseOpen) {
+            revert TransferAfterCaseOpen(txId, openedAtTx);
         }
 
-        kase.traced = true;
+        cases[caseId].traced = true;
 
         euint64 debt = _debtOf(caseId, t.from);
         euint64 move = FHE.min(t.amount, debt);
@@ -327,6 +354,50 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
         _apply(caseId, t.to, move, txId);
 
         emit Traced(caseId, txId);
+    }
+
+    /// @dev Shared trace eligibility check used by {trace} and {isTraceable}. Validation order matches
+    ///      the custom-error order: active case, existing transfer, sender on trace, ordering, skip, open
+    ///      snapshot. Returns the eligible transfer storage pointer plus values needed for error arguments.
+    function _validateTrace(
+        uint256 caseId,
+        uint64 txId
+    )
+        internal
+        view
+        returns (
+            TraceStatus status,
+            Transfer storage transfer,
+            uint64 senderCursor,
+            uint64 openedAtTx
+        )
+    {
+        Case storage kase = cases[caseId];
+        openedAtTx = kase.openedAtTx;
+        transfer = _transfers[txId];
+
+        if (!kase.active) {
+            return (TraceStatus.CaseNotActive, transfer, 0, openedAtTx);
+        }
+        if (txId == 0 || txId > transferCount) {
+            return (TraceStatus.UnknownTransfer, transfer, 0, openedAtTx);
+        }
+
+        senderCursor = cursor[caseId][transfer.from];
+        if (senderCursor == 0) {
+            return (TraceStatus.AddressNotOnTrace, transfer, 0, openedAtTx);
+        }
+        if (txId <= senderCursor) {
+            return (TraceStatus.TraceOutOfOrder, transfer, senderCursor, openedAtTx);
+        }
+        if (transfer.prevOut > senderCursor) {
+            return (TraceStatus.TransferSkipped, transfer, senderCursor, openedAtTx);
+        }
+        if (txId >= openedAtTx) {
+            return (TraceStatus.TransferAfterCaseOpen, transfer, senderCursor, openedAtTx);
+        }
+
+        return (TraceStatus.Ok, transfer, senderCursor, openedAtTx);
     }
 
     /// @notice Sends the caller's entire encrypted dirty balance to the quarantine address.
