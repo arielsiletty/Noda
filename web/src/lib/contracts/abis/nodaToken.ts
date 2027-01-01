@@ -1432,6 +1432,25 @@ export const nodaTokenAbi = [
   {
     "inputs": [
       {
+        "internalType": "bytes32",
+        "name": "unwrapRequestId",
+        "type": "bytes32"
+      }
+    ],
+    "name": "isUnwrapHeld",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "address",
         "name": "sender",
         "type": "address"

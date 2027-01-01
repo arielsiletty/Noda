@@ -35,7 +35,7 @@ export default function HomePage() {
           transfer links, and encrypted handles. Amounts stay encrypted.
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <ButtonLink href="/wallet" variant="primary">
+          <ButtonLink href="/wallet" variant="primary" prefetch={false}>
             Open wallet
           </ButtonLink>
           <ButtonLink href="/explorer" variant="secondary">

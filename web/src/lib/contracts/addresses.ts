@@ -19,7 +19,11 @@ export const CONTRACT_LABELS: Record<ContractAddressKey, string> = {
   quarantine: "Quarantine",
 };
 
-const rawDeployment = deployment as Partial<Record<ContractAddressKey, string>>;
+const rawDeployment = deployment as Partial<
+  Record<ContractAddressKey, string>
+> & {
+  deploymentBlock?: unknown;
+};
 
 function toAddress(value: string | undefined): Address {
   if (typeof value === "string" && isAddress(value, { strict: false })) {
@@ -28,12 +32,27 @@ function toAddress(value: string | undefined): Address {
   return zeroAddress;
 }
 
+function toDeploymentBlock(value: unknown): bigint | null {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) {
+    return BigInt(value);
+  }
+  if (typeof value === "string" && /^\d+$/.test(value)) {
+    const parsed = BigInt(value);
+    return parsed > 0n ? parsed : null;
+  }
+  return null;
+}
+
 export const contractAddresses: ContractAddresses = {
   usdcMock: toAddress(rawDeployment.usdcMock),
   nodaToken: toAddress(rawDeployment.nodaToken),
   council: toAddress(rawDeployment.council),
   quarantine: toAddress(rawDeployment.quarantine),
 };
+
+export const deploymentStartBlock = toDeploymentBlock(
+  rawDeployment.deploymentBlock,
+);
 
 export function isConfiguredAddress(
   address: string | undefined,

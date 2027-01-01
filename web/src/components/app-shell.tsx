@@ -63,7 +63,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <footer className="border-t border-rule bg-canvas">
         <div className="mx-auto flex max-w-[1200px] flex-col gap-1 px-4 py-6 text-sm text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>Noda is a testnet prototype. No real value is involved.</p>
+          <p>Noda Ikut is a testnet prototype. No real value is involved.</p>
           <p>BNB Smart Chain Testnet, chain 97</p>
         </div>
       </footer>

@@ -1,6 +1,7 @@
 "use client";
 
 export {
+  useDecryptPublicValues,
   useDecryptValues,
   useEncrypt,
   useGrantPermit,

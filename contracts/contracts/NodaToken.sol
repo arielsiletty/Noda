@@ -251,6 +251,12 @@ contract NodaToken is ERC7984ERC20Wrapper, ZamaBscConfig {
         return (kase.originTx, kase.openedAtTx, kase.active, kase.traced);
     }
 
+    /// @notice Returns whether the council has placed the pending unwrap request `unwrapRequestId` on hold.
+    /// @dev Returns false for unknown, released, or finalized requests.
+    function isUnwrapHeld(bytes32 unwrapRequestId) external view returns (bool) {
+        return _heldUnwraps[unwrapRequestId];
+    }
+
     /// @notice Returns whether `caseId` is currently active (false for unknown or cleared cases).
     function isCaseActive(uint256 caseId) external view returns (bool) {
         return cases[caseId].active;

@@ -29,6 +29,7 @@ const options = {
   source: defaultSource,
   output: defaultOutput,
   quarantine: process.env.QUARANTINE_ADDRESS,
+  block: process.env.DEPLOYMENT_BLOCK,
 };
 
 for (let i = 0; i < args.length; i += 1) {
@@ -37,7 +38,12 @@ for (let i = 0; i < args.length; i += 1) {
     options.placeholder = true;
   } else if (arg === "--help" || arg === "-h") {
     options.help = true;
-  } else if (arg === "--source" || arg === "--output" || arg === "--quarantine") {
+  } else if (
+    arg === "--source" ||
+    arg === "--output" ||
+    arg === "--quarantine" ||
+    arg === "--block"
+  ) {
     const value = args[i + 1];
     if (!value || value.startsWith("--")) {
       console.error(`sync-contracts: ${arg} needs a value.`);
@@ -61,6 +67,7 @@ Options:
   --source <path>       Ignition deployed_addresses.json path
   --output <path>       Output JSON path
   --quarantine <addr>   Quarantine address (also QUARANTINE_ADDRESS env)
+  --block <number>      Earliest deployment block for log scans (also DEPLOYMENT_BLOCK env)
   --placeholder         Write zero addresses for the unconfigured state
   --help                Show this help`);
   process.exit(0);
@@ -125,8 +132,9 @@ async function writeDeployment(deployment, outputPath) {
     `${JSON.stringify(deployment, null, 2)}\n`,
     "utf8",
   );
+  const block = deployment.deploymentBlock ?? 0;
   console.log(
-    `Wrote ${path.relative(root, outputPath)} (${Object.keys(deployment).length} addresses).`,
+    `Wrote ${path.relative(root, outputPath)} (4 addresses, deployment block ${block}).`,
   );
 }
 
@@ -138,10 +146,32 @@ async function main() {
         nodaToken: zeroAddress,
         council: zeroAddress,
         quarantine: zeroAddress,
+        deploymentBlock: 0,
       },
       options.output,
     );
     return;
+  }
+
+  let deploymentBlock = 0;
+  if (
+    options.block !== undefined &&
+    options.block !== null &&
+    options.block !== ""
+  ) {
+    if (!/^\d+$/.test(String(options.block))) {
+      console.error(
+        "sync-contracts: deployment block must be a non-negative integer.",
+      );
+      process.exit(1);
+    }
+    deploymentBlock = Number(options.block);
+    if (!Number.isSafeInteger(deploymentBlock)) {
+      console.error(
+        "sync-contracts: deployment block is outside the safe integer range.",
+      );
+      process.exit(1);
+    }
   }
 
   let rawAddresses;
@@ -179,10 +209,11 @@ async function main() {
       options.quarantine ||
       findDeploymentAddress(addresses, "Quarantine") ||
       (await findQuarantineFromParameters()),
+    deploymentBlock,
   };
 
   const invalid = Object.entries(deployment).filter(
-    ([, value]) => !isConfiguredAddress(value),
+    ([key, value]) => key !== "deploymentBlock" && !isConfiguredAddress(value),
   );
 
   if (invalid.length > 0) {

@@ -3,12 +3,16 @@ export function QuorumMeter({
   threshold,
   total,
   label,
+  neededLabel,
+  metLabel = "Threshold met",
   className = "",
 }: {
   approvals: number;
   threshold: number;
   total: number;
   label?: string;
+  neededLabel?: string;
+  metLabel?: string;
   className?: string;
 }) {
   const clamped = Math.max(0, Math.min(approvals, total));
@@ -26,7 +30,7 @@ export function QuorumMeter({
             met ? "font-medium text-status-clean" : "text-ink-muted"
           }`}
         >
-          {met ? "Threshold met" : `Needs ${threshold}/${total}`}
+          {met ? metLabel : (neededLabel ?? `Needs ${threshold}/${total}`)}
         </p>
       </div>
       <div
