@@ -83,3 +83,27 @@ export function NetworkIcon(props: IconProps) {
     </IconFrame>
   );
 }
+
+export function PlusIcon(props: IconProps) {
+  return (
+    <IconFrame {...props}>
+      <path d="M8 3v10M3 8h10" />
+    </IconFrame>
+  );
+}
+
+export function PauseIcon(props: IconProps) {
+  return (
+    <IconFrame {...props}>
+      <path d="M5.5 4v8M10.5 4v8" />
+    </IconFrame>
+  );
+}
+
+export function PlayIcon(props: IconProps) {
+  return (
+    <IconFrame {...props}>
+      <path d="M5 3.5l7 4.5-7 4.5z" />
+    </IconFrame>
+  );
+}

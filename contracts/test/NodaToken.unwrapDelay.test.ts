@@ -255,12 +255,16 @@ describe("NodaToken unwrap delay and council hold", () => {
       [UNKNOWN_REQUEST_ID],
     );
 
+    assert.equal(await token.read.isUnwrapHeld([request.unwrapRequestId]), false);
+    assert.equal(await token.read.isUnwrapHeld([UNKNOWN_REQUEST_ID]), false);
+
     const holdTx = token.write.holdUnwrap([request.unwrapRequestId], {
       account: councilAddress,
     });
     await viem.assertions.emitWithArgs(holdTx, token, "UnwrapHeldByCouncil", [
       request.unwrapRequestId,
     ]);
+    assert.equal(await token.read.isUnwrapHeld([request.unwrapRequestId]), true);
     assert.equal(await token.read.pendingUnwrapCount(), 1n);
 
     const { clearValue, decryptionProof } = await getFinalizeArgs(harness, request.unwrapRequestId);
@@ -285,6 +289,7 @@ describe("NodaToken unwrap delay and council hold", () => {
     await viem.assertions.emitWithArgs(releaseTx, token, "UnwrapReleasedByCouncil", [
       request.unwrapRequestId,
     ]);
+    assert.equal(await token.read.isUnwrapHeld([request.unwrapRequestId]), false);
 
     await token.write.finalizeUnwrap([request.unwrapRequestId, clearValue, decryptionProof], {
       account: deployer.account,
@@ -292,6 +297,7 @@ describe("NodaToken unwrap delay and council hold", () => {
     assert.equal(await usdcMock.read.balanceOf([bobAddress]), 250n * rate);
     assert.equal(await usdcMock.read.balanceOf([token.address]), 750n);
     assert.equal(await token.read.pendingUnwrapCount(), 0n);
+    assert.equal(await token.read.isUnwrapHeld([request.unwrapRequestId]), false);
   });
 
   it("keeps consecutive rejected zero unwraps collision-free and does not brick the wrapper", async () => {

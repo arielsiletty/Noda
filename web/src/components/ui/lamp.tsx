@@ -31,6 +31,7 @@ export function Lamp({
   detail,
   timestamp,
   stale = false,
+  staleDetail,
   action,
   className = "",
 }: {
@@ -39,6 +40,7 @@ export function Lamp({
   detail?: string;
   timestamp?: string;
   stale?: boolean;
+  staleDetail?: string;
   action?: ReactNode;
   className?: string;
 }) {
@@ -68,8 +70,8 @@ export function Lamp({
             Stale result
           </StatusPill>
           <p className="text-sm text-ink">
-            A later transfer changed this state. Screen again for a current
-            result.
+            {staleDetail ??
+              "A later transfer changed this state. Screen again for a current result."}
           </p>
         </div>
       ) : null}

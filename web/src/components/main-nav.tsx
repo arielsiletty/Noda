@@ -24,6 +24,11 @@ export function MainNav() {
             <li key={link.href} className="shrink-0">
               <Link
                 href={link.href}
+                prefetch={
+                  link.href === "/wallet" || link.href === "/exchange"
+                    ? false
+                    : undefined
+                }
                 aria-current={active ? "page" : undefined}
                 className={`inline-flex min-h-11 items-center border-b-2 px-3 text-sm whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink motion-reduce:transition-none ${
                   active

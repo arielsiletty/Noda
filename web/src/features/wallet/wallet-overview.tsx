@@ -37,6 +37,9 @@ import {
   WalletIncomingTransfers,
   WalletSendCard,
 } from "./wallet-transfer";
+import { WalletProveCleanCard } from "./wallet-prove-clean";
+import { WalletReturnDirtyCard } from "./wallet-return-dirty";
+import { WalletUnwrapCard } from "./wallet-unwrap";
 
 const MOCK_CHAIN_ID = 31337;
 
@@ -375,6 +378,33 @@ function WalletConnected({
           onRefresh={() => refetch()}
         />
       </div>
+      <WalletUnwrapCard
+        key={`unwrap:${address}:${chainId}:${tokenAddress}`}
+        address={address}
+        chainId={chainId}
+        tokenAddress={tokenAddress}
+        tokenDecimals={data.decimals}
+        tokenSymbol={data.symbol}
+        usdcSymbol={data.underlyingSymbol}
+        rate={data.rate}
+        unwrapDelay={data.unwrapDelay}
+        onRefresh={() => refetch()}
+        onBalanceChanged={handleTransferConfirmed}
+      />
+      <WalletReturnDirtyCard
+        key={`return-dirty:${address}:${chainId}:${tokenAddress}`}
+        address={address}
+        chainId={chainId}
+        tokenAddress={tokenAddress}
+        onRefresh={() => refetch()}
+        onBalanceChanged={handleTransferConfirmed}
+      />
+      <WalletProveCleanCard
+        key={`prove-clean:${address}:${chainId}:${tokenAddress}`}
+        address={address}
+        chainId={chainId}
+        tokenAddress={tokenAddress}
+      />
     </div>
   );
 }

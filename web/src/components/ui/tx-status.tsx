@@ -11,7 +11,8 @@ export type TxStatusState =
 
 type FailedStep = "encrypting" | "confirming" | "pending";
 
-export type TxStatusVariant = "decryption" | "transfer";
+export type TxStatusVariant =
+  "decryption" | "transfer" | "action" | "screening";
 
 const stepSets = {
   decryption: [
@@ -25,6 +26,16 @@ const stepSets = {
     { key: "confirming", label: "Confirming" },
     { key: "pending", label: "Pending" },
     { key: "done", label: "Confirmed" },
+  ],
+  action: [
+    { key: "confirming", label: "Confirming" },
+    { key: "pending", label: "Pending" },
+    { key: "done", label: "Confirmed" },
+  ],
+  screening: [
+    { key: "confirming", label: "Confirming" },
+    { key: "pending-decryption", label: "Pending decryption" },
+    { key: "done", label: "Done" },
   ],
 } as const;
 
@@ -47,11 +58,13 @@ export function TxStatus({
   const canonicalState =
     variant === "transfer" && state === "pending-decryption"
       ? "pending"
-      : variant === "decryption" && state === "pending"
+      : (variant === "decryption" || variant === "screening") &&
+          state === "pending"
         ? "pending-decryption"
         : state;
   const canonicalFailedAt =
-    failedAt === "pending" && variant === "decryption"
+    failedAt === "pending" &&
+    (variant === "decryption" || variant === "screening")
       ? "pending-decryption"
       : failedAt;
   const activeIndex =
