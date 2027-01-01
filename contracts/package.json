@@ -18,6 +18,7 @@
     "deploy:local": "hardhat ignition deploy ignition/modules/Foundation.ts --network localhost",
     "deploy:noda:local": "hardhat ignition deploy ignition/modules/Noda.ts --network localhost --parameters ignition/parameters/localhost.json",
     "deploy:bscTestnet": "hardhat ignition deploy ignition/modules/Noda.ts --network bscTestnet --parameters ignition/parameters/bscTestnet.json",
+    "seed:bscTestnet": "hardhat run scripts/seed-demo.ts --network bscTestnet",
     "smoke:local": "hardhat run scripts/smoke.ts",
     "export:abis": "hardhat run scripts/export-abis.ts",
     "export:frontend": "hardhat run scripts/export-frontend.ts",

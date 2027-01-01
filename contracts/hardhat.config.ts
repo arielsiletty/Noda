@@ -30,4 +30,9 @@ export default defineConfig({
       accounts: [configVariable("BSC_TESTNET_PRIVATE_KEY")],
     },
   },
+  verify: {
+    etherscan: {
+      apiKey: configVariable("ETHERSCAN_API_KEY"),
+    },
+  },
 });
