@@ -19,24 +19,47 @@ Solidity compilation enables the optimizer with `runs: 200`. Adding the case and
 
 ## Scripts
 
-| Script                 | Command                                                                      | Purpose                                                               |
-| ---------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `npm run build`        | `hardhat build`                                                              | Compile the Solidity contracts.                                       |
-| `npm test`             | `hardhat test`                                                               | Run the full Hardhat test suite.                                      |
-| `npm run test:spike`   | `hardhat test test/spike/SpikeProbe.test.ts`                                 | Run only the FHEVM compatibility spike tests.                         |
-| `npm run bench`        | `hardhat test test/NodaToken.benchmarks.test.ts`                             | Run the local gas and HCU benchmark report.                           |
-| `npm run lint`         | `prettier --check .`                                                         | Check Solidity, TypeScript, JSON, Markdown, and YAML formatting.      |
-| `npm run format`       | `prettier --write .`                                                         | Format the workspace with Prettier (with `prettier-plugin-solidity`). |
-| `npm run clean`        | `hardhat clean`                                                              | Remove build artifacts and cache.                                     |
-| `npm run node`         | `hardhat node`                                                               | Start the local development node on chain ID 31337.                   |
-| `npm run deploy:local` | `hardhat ignition deploy ignition/modules/Foundation.ts --network localhost` | Deploy `USDCMock` and `SpikeProbe` to the local node.                 |
-| `npm run smoke:local`  | `hardhat run scripts/smoke.ts`                                               | Read the local deployment addresses and check the deployed contracts. |
-| `npm run export:abis`  | `hardhat run scripts/export-abis.ts`                                         | Export typed `as const` ABIs for the web app from Hardhat artifacts.  |
-| `npm run typecheck`    | `hardhat build && tsc --noEmit`                                              | Typecheck the TypeScript config, scripts, and tests.                  |
+| Script                      | Command                                                                                                                  | Purpose                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `npm run build`             | `hardhat build`                                                                                                          | Compile the Solidity contracts.                                          |
+| `npm test`                  | `hardhat test`                                                                                                           | Run the full Hardhat test suite.                                         |
+| `npm run test:spike`        | `hardhat test test/spike/SpikeProbe.test.ts`                                                                             | Run only the FHEVM compatibility spike tests.                            |
+| `npm run bench`             | `hardhat test test/NodaToken.benchmarks.test.ts`                                                                         | Run the local gas and HCU benchmark report.                              |
+| `npm run lint`              | `prettier --check .`                                                                                                     | Check Solidity, TypeScript, JSON, Markdown, and YAML formatting.         |
+| `npm run format`            | `prettier --write .`                                                                                                     | Format the workspace with Prettier (with `prettier-plugin-solidity`).    |
+| `npm run clean`             | `hardhat clean`                                                                                                          | Remove build artifacts and cache.                                        |
+| `npm run node`              | `hardhat node`                                                                                                           | Start the local development node on chain ID 31337.                      |
+| `npm run deploy:local`      | `hardhat ignition deploy ignition/modules/Foundation.ts --network localhost`                                             | Deploy `USDCMock` and `SpikeProbe` to the local node.                    |
+| `npm run deploy:noda:local` | `hardhat ignition deploy ignition/modules/Noda.ts --network localhost --parameters ignition/parameters/localhost.json`   | Deploy and wire `USDCMock`, `Council`, and `NodaToken` locally.          |
+| `npm run deploy:bscTestnet` | `hardhat ignition deploy ignition/modules/Noda.ts --network bscTestnet --parameters ignition/parameters/bscTestnet.json` | Deploy and wire the Noda contracts on chain 97.                          |
+| `npm run smoke:local`       | `hardhat run scripts/smoke.ts`                                                                                           | Read the local deployment addresses and check the deployed contracts.    |
+| `npm run export:abis`       | `hardhat run scripts/export-abis.ts`                                                                                     | Export typed `as const` ABIs for the web app from Hardhat artifacts.     |
+| `npm run export:frontend`   | `hardhat run scripts/export-frontend.ts`                                                                                 | Export ABIs plus chain 97 deployment addresses and block to the web app. |
+| `npm run typecheck`         | `hardhat build && tsc --noEmit`                                                                                          | Typecheck the TypeScript config, scripts, and tests.                     |
+
+## Noda Ignition deployment
+
+`ignition/modules/Noda.ts` (`NodaModule`) deploys a fresh `USDCMock`, deploys `Council` with the five `councilMembers` parameters, deploys `NodaToken(usdcMock, council, quarantine, unwrapDelay)`, binds the token with the one-time member-only `Council.setNodaToken(token)`, and returns `usdcMock`, `council`, and `nodaToken` via `m.contractAt`. `unwrapDelay` defaults to `600` seconds when omitted. Account 0 (the default deployer) must be the first entry in `councilMembers`, because it sends the binding call.
+
+Parameter files contain only public addresses and numbers, never private keys or RPC URLs:
+
+- `ignition/parameters/bscTestnet.json` — chain 97 example; replace the four placeholder council addresses with the real testnet members before deployment.
+- `ignition/parameters/localhost.json` — local node defaults from the standard Hardhat accounts.
+
+```sh
+cd contracts
+npx hardhat ignition deploy ignition/modules/Noda.ts \
+  --network localhost \
+  --parameters ignition/parameters/localhost.json
+```
+
+Rerunning the same command with the same parameters is a no-op through Ignition reconciliation. `test/ignition/Noda.test.ts` runs the module in-process and asserts the deployed council, underlying, quarantine, delay, and member wiring.
+
+`scripts/export-frontend.ts` (`npm run export:frontend`) reads `ignition/deployments/chain-97/deployed_addresses.json`, the `NodaToken`, `Council`, and `USDCMock` artifacts, the quarantine address from `ignition/parameters/bscTestnet.json`, and the earliest successful `NodaModule` transaction block from the deployment journal. It writes `web/src/lib/contracts/abis/*.ts` as typed `as const` ABIs and `web/src/config/deployments/bscTestnet.json` with all four addresses plus `deploymentBlock`, and fails loudly when an address or block is missing. For a dry run against another deployment directory or output tree, override `NODA_DEPLOYMENT_DIR`, `NODA_PARAMETERS_FILE`, `NODA_WEB_ROOT`, `QUARANTINE_ADDRESS`, or `DEPLOYMENT_BLOCK`.
 
 ## Web ABI export
 
-`scripts/export-abis.ts` reads the compiled Hardhat artifacts for `NodaToken`, `Council`, and `USDCMock` and writes `web/src/lib/contracts/abis/nodaToken.ts`, `council.ts`, and `usdcMock.ts` as `as const` ABI constants. Run `npm run build` first if artifacts are missing, then `npm run export:abis`. Re-running the script leaves the generated files byte-identical; the web app's `scripts/sync-contracts` wrapper writes the chain 97 address JSON consumed by `web/src/lib/contracts/addresses.ts`.
+`scripts/export-abis.ts` shares the artifact exporter and writes `web/src/lib/contracts/abis/nodaToken.ts`, `council.ts`, and `usdcMock.ts` as `as const` ABI constants. Run `npm run build` first if artifacts are missing, then `npm run export:abis` or `npm run export:frontend`. Re-running either script leaves the generated files byte-identical; the web app's `scripts/sync-contracts` wrapper can also write the chain 97 address JSON from an existing deployment.
 
 ## Test helpers
 
