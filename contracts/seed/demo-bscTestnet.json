@@ -1,0 +1,29 @@
+{
+  "accounts": {
+    "council1": "0x6a312A03a5EAe986aA137Ec7A7434242dC4C5BC0",
+    "council2": "0x601280ef1e2bbe56744BBa9d327FFab3D8c88967",
+    "victim": "0xD2c7818f0343598A80522cfD7ffe55b5ad237FC8",
+    "thief": "0xB1aE180b292955998B8b5c72583aA837a09d4316",
+    "intermediary": "0x47019A167FC9706Cf2d45614FCB9D994C43B40B4",
+    "exchange": "0x2872238f17979d72A0E86aA028C69D7925cD1559"
+  },
+  "funding": {
+    "council2": "0.002",
+    "victim": "0.01",
+    "thief": "0.01",
+    "intermediary": "0.01",
+    "exchange": "0.01"
+  },
+  "amounts": {
+    "victimUsdcMint": "1000",
+    "exchangeUsdcMint": "1000",
+    "victimUsdcWrap": "600",
+    "honestDeposit": "100",
+    "theftTransfer": "400",
+    "thiefToIntermediary": "200",
+    "intermediaryToExchangeTraced": "100",
+    "intermediaryToExchangeUntraced": "50",
+    "secondHonestDeposit": "20",
+    "freshTheftTransfer": "40"
+  }
+}

@@ -32,6 +32,7 @@ Solidity compilation enables the optimizer with `runs: 200`. Adding the case and
 | `npm run deploy:local`      | `hardhat ignition deploy ignition/modules/Foundation.ts --network localhost`                                             | Deploy `USDCMock` and `SpikeProbe` to the local node.                    |
 | `npm run deploy:noda:local` | `hardhat ignition deploy ignition/modules/Noda.ts --network localhost --parameters ignition/parameters/localhost.json`   | Deploy and wire `USDCMock`, `Council`, and `NodaToken` locally.          |
 | `npm run deploy:bscTestnet` | `hardhat ignition deploy ignition/modules/Noda.ts --network bscTestnet --parameters ignition/parameters/bscTestnet.json` | Deploy and wire the Noda contracts on chain 97.                          |
+| `npm run seed:bscTestnet`   | `hardhat run scripts/seed-demo.ts --network bscTestnet`                                                                  | Seed funded demo accounts, transfers, a council case, and traces.        |
 | `npm run smoke:local`       | `hardhat run scripts/smoke.ts`                                                                                           | Read the local deployment addresses and check the deployed contracts.    |
 | `npm run export:abis`       | `hardhat run scripts/export-abis.ts`                                                                                     | Export typed `as const` ABIs for the web app from Hardhat artifacts.     |
 | `npm run export:frontend`   | `hardhat run scripts/export-frontend.ts`                                                                                 | Export ABIs plus chain 97 deployment addresses and block to the web app. |
@@ -43,7 +44,7 @@ Solidity compilation enables the optimizer with `runs: 200`. Adding the case and
 
 Parameter files contain only public addresses and numbers, never private keys or RPC URLs:
 
-- `ignition/parameters/bscTestnet.json` — chain 97 example; replace the four placeholder council addresses with the real testnet members before deployment.
+- `ignition/parameters/bscTestnet.json` — chain 97 council member tuple (deployer first), quarantine address, and unwrap delay; replace the addresses when deploying to a new environment.
 - `ignition/parameters/localhost.json` — local node defaults from the standard Hardhat accounts.
 
 ```sh
@@ -56,6 +57,46 @@ npx hardhat ignition deploy ignition/modules/Noda.ts \
 Rerunning the same command with the same parameters is a no-op through Ignition reconciliation. `test/ignition/Noda.test.ts` runs the module in-process and asserts the deployed council, underlying, quarantine, delay, and member wiring.
 
 `scripts/export-frontend.ts` (`npm run export:frontend`) reads `ignition/deployments/chain-97/deployed_addresses.json`, the `NodaToken`, `Council`, and `USDCMock` artifacts, the quarantine address from `ignition/parameters/bscTestnet.json`, and the earliest successful `NodaModule` transaction block from the deployment journal. It writes `web/src/lib/contracts/abis/*.ts` as typed `as const` ABIs and `web/src/config/deployments/bscTestnet.json` with all four addresses plus `deploymentBlock`, and fails loudly when an address or block is missing. For a dry run against another deployment directory or output tree, override `NODA_DEPLOYMENT_DIR`, `NODA_PARAMETERS_FILE`, `NODA_WEB_ROOT`, `QUARANTINE_ADDRESS`, or `DEPLOYMENT_BLOCK`.
+
+## Chain 97 deployment, verification, and demo seed
+
+Use the Hardhat keystore or environment variables for chain 97 credentials. Never commit the RPC URL, private keys, or API keys:
+
+```sh
+cd contracts
+npx hardhat keystore set BSC_TESTNET_RPC_URL
+npx hardhat keystore set BSC_TESTNET_PRIVATE_KEY
+# Required for BscScan source verification; chain 97 uses Etherscan V2 and needs a paid API plan.
+npx hardhat keystore set ETHERSCAN_API_KEY
+```
+
+Deploy with the public parameter file and export the committed web config:
+
+```sh
+npm run deploy:bscTestnet
+npm run export:frontend
+```
+
+Ignition prompts for confirmation on a non-local network; set `HARDHAT_IGNITION_CONFIRM_DEPLOYMENT=yes` (and `HARDHAT_IGNITION_CONFIRM_RESET=yes` for `--reset`) for non-interactive runs. The deployment journal and `deployed_addresses.json` stay in the ignored `ignition/deployments/chain-97/` directory; only `web/src/config/deployments/bscTestnet.json` and the generated ABIs are committed.
+
+Verify source after deployment with the main `verify` task, which resolves constructor argument modules and runs every enabled explorer:
+
+```sh
+npx hardhat verify --network bscTestnet <USDCMock address>
+npx hardhat verify --network bscTestnet --contract contracts/Council.sol:Council \
+  --constructor-args-path <council-args-module> <Council address>
+npx hardhat verify --network bscTestnet --contract contracts/NodaToken.sol:NodaToken \
+  --constructor-args-path <noda-args-module> <NodaToken address>
+```
+
+Each constructor arguments module must default-export an array of constructor values, for example the five council addresses for `Council` or `[usdcMock, council, quarantine, unwrapDelay]` for `NodaToken`. Sourcify is enabled by default and verifies without an API key; BscScan (Etherscan V2) requires `ETHERSCAN_API_KEY` on a paid plan for chain 97. The task command exits non-zero if any configured provider fails, so read each provider section separately.
+
+`scripts/seed-demo.ts` (`npm run seed:bscTestnet`) seeds a fresh deployment from `seed/demo-bscTestnet.json`, which contains only public demo addresses, funding amounts, transfer amounts, and the council case origin. The script:
+
+- Requires signer keys only from environment variables (`DEMO_COUNCIL_2_PRIVATE_KEY`, `DEMO_VICTIM_PRIVATE_KEY`, `DEMO_THIEF_PRIVATE_KEY`, `DEMO_INTERMEDIARY_PRIVATE_KEY`, `DEMO_EXCHANGE_PRIVATE_KEY`) in addition to the deployer key configured for Hardhat. No key is read from or written to the repository.
+- Refuses to run unless `transferCount` and `caseCount` are both zero, validates the deployed council/token wiring and member addresses, funds underfunded demo accounts from the deployer, mints `USDCMock` through its public faucet, and wraps USDC from Victim.
+- Creates transfers #1–#6 before opening case #1 on theft transfer #2 through a 2-of-5 council proposal (the opening snapshot is transfer #6), traces transfers #3 and #4, leaves #5 eligible for a live trace, leaves #4 tainted and unscreened for a live red lamp, leaves #1 and #6 clean for green lamps, and creates fresh unopened theft transfer #7 for a live case demo.
+- Writes the full transaction/address/state summary to the ignored `ignition/deployments/chain-97/seed-state.json` and prints the same public JSON. Override paths with `SEED_CONFIG`, `NODA_DEPLOYMENT_DIR`, or `SEED_STATE_FILE`.
 
 ## Web ABI export
 
@@ -139,11 +180,15 @@ Clean proof: `proveClean(verifier)` lets a wallet owner prove to a chosen verifi
 
 ## Environment
 
-Copy `.env.example` to `.env` and set `BSC_TESTNET_RPC_URL`. Never commit `.env` or private keys. Prefer the Hardhat keystore for `BSC_TESTNET_PRIVATE_KEY`:
+Copy `.env.example` to `.env` and set `BSC_TESTNET_RPC_URL`. Never commit `.env`, RPC URLs with credentials, private keys, or explorer API keys. Prefer the Hardhat keystore for deployment credentials:
 
 ```sh
+npx hardhat keystore set BSC_TESTNET_RPC_URL
 npx hardhat keystore set BSC_TESTNET_PRIVATE_KEY
+npx hardhat keystore set ETHERSCAN_API_KEY
 ```
+
+The seed script additionally reads the five demo signer keys listed above from environment variables when you run the demo seed; keep them out of git and use dedicated throwaway testnet wallets.
 
 ## Networks
 
