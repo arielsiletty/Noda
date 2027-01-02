@@ -7,7 +7,7 @@ import { usePersona } from "./persona-context";
 import { DEMO_NO_VALUE_LABEL, getPersonaGuidance } from "./personas";
 
 export function PersonaHint() {
-  const { persona, demoEnabled, chainId } = usePersona();
+  const { persona, demoEnabled, chainId, address } = usePersona();
   const pathname = usePathname();
 
   return (
@@ -24,9 +24,17 @@ export function PersonaHint() {
           </span>
         </>
       ) : demoEnabled ? (
-        <span className="text-ink-muted">
-          No persona selected. Open Demo personas to assign the active account.
-        </span>
+        address ? (
+          <span className="text-ink-muted">
+            Connected wallet is not a demo persona. Open Demo personas to assign
+            this account, or switch to a demo account in your wallet.
+          </span>
+        ) : (
+          <span className="text-ink-muted">
+            No persona selected. Open Demo personas to assign the active
+            account.
+          </span>
+        )
       ) : chainId === undefined ? (
         <span className="text-ink-muted">
           Open Demo personas to assign a demo account.

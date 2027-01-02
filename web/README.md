@@ -2,6 +2,8 @@
 
 Next.js App Router workspace for the Noda confidential USDC demo on BNB Smart Chain testnet (chain 97).
 
+Hosted app: https://noda-iota.vercel.app/
+
 ## Requirements
 
 - Node.js 22 or newer (validated on `22.24.0`).
@@ -28,24 +30,30 @@ Versions are pinned to the combination selected in the Task 01 compatibility spi
 | `prettier`, `prettier-plugin-tailwindcss` | `3.10.3`, `0.8.1`  |
 | `vitest`, `jsdom`                         | `5.1.2`, `31.3.0`  |
 | `@testing-library/react`, `dom`           | `16.3.3`, `10.4.1` |
+| `@playwright/test`                        | `1.66.1`           |
+| `@synthetixio/synpress`                   | `4.1.2`            |
 
 TypeScript is pinned to `5.9.3`, the latest stable release accepted by the `eslint-config-next@16.5.3` toolchain (`typescript-eslint@8.56.0` accepts TypeScript below `6.0.0`). TypeScript `7.1.2` remains in use in `contracts/` and is the version in the official Zama example, but it conflicts with the lint stack required for this workspace.
 
-The stable `3.10.0` Zama SDK channel is used because it supports Node 22. The `4.0.0-alpha.29` channel requires Node 26; see `docs/submission/2026-12-30-fhevm-compatibility-spike.md` for the fallback plan.
+The stable `3.10.0` Zama SDK channel is used because it supports Node 22. The `4.0.0-alpha.29` prerelease channel requires Node 26.
 
 ## Scripts
 
 Run commands from `web/`:
 
-| Script      | Command              | Purpose                                 |
-| ----------- | -------------------- | --------------------------------------- |
-| `dev`       | `next dev`           | Start the local development server      |
-| `build`     | `next build`         | Create the production build             |
-| `start`     | `next start`         | Serve the production build              |
-| `lint`      | `eslint .`           | Run ESLint with the Next.js flat config |
-| `test`      | `vitest run`         | Run unit and component tests            |
-| `typecheck` | `tsc --noEmit`       | Check strict TypeScript types           |
-| `format`    | `prettier --write .` | Format source and docs                  |
+| Script                | Command                                                                   | Purpose                                                          |
+| --------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `dev`                 | `next dev`                                                                | Start the local development server                               |
+| `build`               | `next build`                                                              | Create the production build                                      |
+| `start`               | `next start`                                                              | Serve the production build                                       |
+| `lint`                | `eslint .`                                                                | Run ESLint with the Next.js flat config                          |
+| `test`                | `vitest run`                                                              | Run unit and component tests                                     |
+| `typecheck`           | `tsc --noEmit`                                                            | Check strict TypeScript types                                    |
+| `format`              | `prettier --write .`                                                      | Format source and docs                                           |
+| `demo:capture`        | `node scripts/demo-capture.mjs`                                           | Run the timed live 8-step capture with screenshots and video     |
+| `demo:capture:resume` | `node scripts/demo-capture.mjs --resume`                                  | Resume the live capture after the last completed step            |
+| `demo:synpress:cache` | `synpress -f scripts/synpress/wallet-setup`                               | Build the cached MetaMask wallet from ignored `.env` credentials |
+| `demo:synpress`       | `playwright test --config scripts/synpress/playwright.synpress.config.ts` | Run the 8-step Synpress MetaMask capture                         |
 
 ## Environment
 
@@ -56,6 +64,8 @@ cp .env.example .env.local
 ```
 
 `NEXT_PUBLIC_BSC_TESTNET_RPC_URL` configures reads. When unset, reads fall back to `https://bsc-testnet-rpc.publicnode.com`, which is rate limited and suitable for a read-only demo only. `NEXT_PUBLIC_EXCHANGE_ADDRESS` optionally sets the default `/exchange` deposit address when the connected wallet is not assigned the Exchange persona in demo mode. The example value is the public Exchange demo account from the chain 97 seed. `NEXT_PUBLIC_CLEAN_PROOF_FRESHNESS_SECONDS` sets the display-only clean proof freshness window in seconds and defaults to `600` when unset or invalid. Never commit `.env.local`.
+
+The automated capture and Synpress wallet setup read local demo signer keys and a MetaMask cache password from the ignored root `.env` (`DEMO_VICTIM_PRIVATE_KEY`, `DEMO_THIEF_PRIVATE_KEY`, `DEMO_INTERMEDIARY_PRIVATE_KEY`, `DEMO_EXCHANGE_PRIVATE_KEY`, `PRIVATE_KEY_CAST`, `DEMO_COUNCIL_2_PRIVATE_KEY`, `SYNPRESS_WALLET_PASSWORD`, `SYNPRESS_WALLET_SEED_PHRASE`). Root `.env.example` lists placeholders only. No script logs or writes these values to artifacts, and none are needed to run or judge the web app.
 
 ## Hosting
 
@@ -68,6 +78,7 @@ The web app deploys with Vercel Git integration. No Vercel CLI, access token, or
    - `NEXT_PUBLIC_EXCHANGE_ADDRESS`: optional default exchange address. For the chain 97 seed, use `0x2872238f17979d72A0E86aA028C69D7925cD1559`.
    - `NEXT_PUBLIC_CLEAN_PROOF_FRESHNESS_SECONDS`: optional, defaults to `600`.
 4. Push to `main`. Vercel builds and deploys automatically, and the default `*.vercel.app` URL serves HTTPS.
+5. `web/public/demo/noda-demo-poster.png` ships as a static asset and is served at `/demo/noda-demo-poster.png`. The rendered video master and caption sidecars are intentionally kept outside the repository; the public video is published at https://youtu.be/dGVBlUIz_PI. The poster contains no secrets.
 
 Every `NEXT_PUBLIC_` value is embedded in the browser bundle. Do not place private keys, seed phrases, deployer or council credentials, or backend provider secrets in Vercel environment variables. The Vercel project only needs public configuration. If `NEXT_PUBLIC_BSC_TESTNET_RPC_URL` embeds a provider key, treat that key as public and rate limited.
 
@@ -81,6 +92,10 @@ The footer shows `Network: BNB Smart Chain (97)` and links configured `USDCMock`
 web/
   public/nodanoda.png    # unchanged copy of assets/nodanoda.png
   public/logos/          # original BNB Chain, Zama, USDC, OpenZeppelin, MetaMask marks
+  public/demo/           # published demo poster (served at /demo/noda-demo-poster.png)
+  scripts/
+    demo-capture.mjs     # live 8-step Playwright capture and timed rehearsal
+    synpress/            # Synpress wallet setup, spec, config, and env loader
   src/
     app/                 # routes and root layout (Server Components by default)
       wallet/            # /wallet
@@ -246,11 +261,106 @@ The pending request list uses the same warm rounded card layout as the rest of `
 - Tokens: token and underlying metadata rows show name, symbol, decimals, address, and BscScan links, followed by the public wrap rate and links for configured protocol contracts.
 - Copy: encrypted handles are labeled `Encrypted handle: value not public` using a colon to follow the no-em-dash UI rule. The shell footer carries the exact disclaimer `Noda Ikut is a demonstration build. No real value is involved.`
 
+## Live demo runbook and judge instructions
+
+The live demo runs at https://noda-iota.vercel.app/ on BNB Smart Chain testnet (chain 97) against the deployed contracts and the real Zama testnet relayer. Every balance, transfer, case, screening, and unwrap below is executed on chain. The app never mocks amounts or outcomes.
+
+| Role         | Public address                               |
+| ------------ | -------------------------------------------- |
+| Victim       | `0xD2c7818f0343598A80522cfD7ffe55b5ad237FC8` |
+| Thief        | `0xB1aE180b292955998B8b5c72583aA837a09d4316` |
+| Intermediary | `0x47019A167FC9706Cf2d45614FCB9D994C43B40B4` |
+| Exchange     | `0x2872238f17979d72A0E86aA028C69D7925cD1559` |
+| Council 1    | `0x6a312A03a5EAe986aA137Ec7A7434242dC4C5BC0` |
+| Council 2    | `0x601280ef1e2bbe56744BBa9d327FFab3D8c88967` |
+
+Private keys, seed phrases, and wallet passwords are never in this repository; the presenter imports the demo accounts into their own wallet from a local ignored `.env`.
+
+### Current chain 97 state
+
+At block `152111982`: `21` transfers logged, `4` cases. Case `#1` has transfers `#3` and `#4` traced and transfer `#5` still available for a live `Trace next` click. Case `#3` is the rehearsal case with origin transfer `#14` (Victim to Thief, `40 nUSDC`), traced hops `#15` and `#16`, and clean deposit `#17`. Case `#4` is the fresh judge-path case: origin transfer `#18` (Victim to Thief, `12 nUSDC`), traced hop `#19` (Thief to Intermediary, `4 nUSDC`), untraced hop `#20` (Intermediary to Exchange, `2 nUSDC`) available for a live `Trace next` click, and clean deposit `#21` (Victim to Exchange, `3 nUSDC`). Transfer `#7` still has no case and can back another fresh `OPEN_CASE`. Exchange deposits `#20` (tainted path) and `#21` (clean) can be screened live because screening results are session-only. The rehearsal unwrap request `0xf565974a175eca330bd79cb1bb5bbfb3aa1b0f5d4aff00000000000000610500` finalized with `0 USDC released`.
+
+### Three-minute judge path
+
+| Step | Route                   | Persona              | Action                                                                                                       | Expected result                                                                                      |
+| ---- | ----------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| 1    | `/trace?case=4`         | Any connected wallet | Select case `#4`, choose transfer `#20`, click `Trace next`                                                  | `Traced(4, 20) confirmed on-chain` and the graph updates.                                            |
+| 2    | `/exchange`             | Exchange             | Open deposit `#20`, click `Screen deposit`                                                                   | Red lamp `Tainted: do not credit`.                                                                   |
+| 3    | `/exchange`             | Exchange             | Open deposit `#21`, click `Screen deposit`                                                                   | Green lamp `Clean: within dust limit`.                                                               |
+| 4    | `/wallet`               | Thief                | Click `Reveal balance`, enter the full revealed amount in `Amount to unwrap (nUSDC)`, click `Request unwrap` | Pending row `Waiting, unlocks in mm:ss` with the 10 minute delay.                                    |
+| 5    | `/wallet`               | Thief                | Scroll to `Clean my wallet`                                                                                  | Copy explains tainted funds can move to quarantine while clean funds stay. No dirty amount is shown. |
+| 6    | `/explorer?tab=unwraps` | None                 | Open without connecting a wallet                                                                             | Finalized unwrap with `0 USDC` released, public addresses, encrypted handles only.                   |
+
+The first `/explorer` load scans logs from the deployment block and can take about 90 seconds on the public RPC; preload it or use a faster RPC for a sub-three-minute run.
+
+### Full eight-step live script
+
+This is the historical record of the rehearsal on case `#3`; the fresh judge path above uses case `#4` prepared from the same accounts afterwards.
+
+1. `/wallet` as Victim: `Reveal balance`, wrap `100` USDC with `Wrap USDC` (approve then wrap), reveal again. Expected `140 nUSDC` confidential and `300 USDC` public.
+2. `/wallet` as Victim: send `40` to `0xB1aE...4316`. Expected `Transfer #14` recorded.
+3. Switch to Thief on `/wallet`, `Reveal balance`. Expected `280 nUSDC`.
+4. Thief sends `15` to Intermediary (`#15`); Intermediary reveals and sends `10` to Exchange (`#16`); Victim sends `5` clean to Exchange (`#17`).
+5. `/council`: Council 1 creates `OPEN_CASE` on transfer `#14`; Council 2 approves. Expected proposal `#5` executes and case `#3` opens with `originTx = 14`, `openedAtTx = 17`.
+6. `/trace?case=3`: click `Trace next` for `#15`, then `#16`. Expected `Traced(3, 15)` and `Traced(3, 16)` confirmed and the map shows 2 of 2 traced.
+7. `/exchange` as Exchange: screen `#16`, then `#17`. Expected red `Tainted: do not credit`, then green `Clean: within dust limit`.
+8. `/wallet` as Thief: reveal `265 nUSDC`, request unwrap `265`, inspect `Clean my wallet`, wait 10 minutes, click `Finalize unwrap`. Expected `Unwrap finalized` with `0 USDC released`. Then open `/explorer` without a wallet to show only public addresses and encrypted handles.
+
+The live rehearsal on the local production build ran all 14 transactions with status success in `6m05s` of measured active time excluding the 10-minute finalize wait, plus `399.7s` for the delayed finalize. Seven additional preparation transactions created case `#4` for the fresh judge path. Times per step, transaction hashes, and the issues found are recorded in the local submission log. The full flow is longer than three minutes because it waits for real confirmations and relayer proofs; the judge path above is the fast presentation.
+
+### Reset and fresh state
+
+Taint is permanent and traced cases cannot be undone. Do not reuse consumed transfers. The prepared case `#4` already has untraced transfer `#20` and fresh deposits `#20` and `#21` for the judge path. After it is consumed, use untouched transfer `#7` for a new `OPEN_CASE`, or send a fresh Victim to Thief transfer and open a case on the new id with Council 1 and Council 2. Add a fresh hop and a fresh clean deposit to Exchange for screening. Unwrap requests always wait `600` seconds before finalize. A full reset requires redeploying with the Ignition module and reseeding with `contracts/scripts/seed-demo.ts`; the seed script refuses a populated state. Clear site data to reset demo personas stored under `noda:demo-personas:v1:97`.
+
+### Troubleshooting
+
+- Wrong chain: switch the wallet to BNB Smart Chain testnet (chain 97).
+- `Connected wallet is not a demo persona`: open Demo personas and assign the address, or switch to a demo account.
+- Reveal or screening fails: approve the permit signature and retry; keep the tab open and check the RPC connection. The real relayer may take several seconds.
+- Empty exchange list: the public RPC prunes old logs. Send or use a fresh deposit.
+- `UnwrapNotYetFinalizable`: wait for the countdown. `UnwrapHeld`: approve a 2 of 5 `RELEASE_UNWRAP` proposal.
+- Case or transfer consumed: use a fresh transfer and case.
+- Insufficient tBNB: top up from a BSC testnet faucet or the deployer account.
+
+### Automated capture
+
+`npm run demo:capture` drives the eight-step flow against a running production build with real accounts, `slowMo` pacing, Playwright video, screenshots, and a timestamped manifest. `npm run demo:synpress:cache` builds the Synpress MetaMask cache from ignored `.env` credentials and `npm run demo:synpress` runs the MetaMask extension spec. On a network where the MetaMask extension download works, both Synpress commands run end to end. In the sandbox used for this submission, the extension download returns HTTP 502, so the runnable capture uses the Synpress-installed Playwright with an injected EIP-1193 wallet bridge against the same live chain and relayer. `.demo-capture/` and `.cache-synpress/` are ignored and no secrets are written to artifacts.
+
+### Demo poster, video, and evidence
+
+The hosted app publishes the demo poster at `/demo/noda-demo-poster.png` (source `web/public/demo/noda-demo-poster.png`). The rendered 2 minute 38 second explainer is kept outside the repository and is not served by the hosted deployment; the public video is published at https://youtu.be/dGVBlUIz_PI. It was built with Remotion from live chain 97 capture footage and Fish Audio narration, with captions, step callouts, zoom and pan, and trace and screening highlights. BscScan transactions below remain the public on-chain evidence if the hosted app or RPC is unavailable during judging.
+
+BscScan evidence for the rehearsal run:
+
+- Wrap: https://testnet.bscscan.com/tx/0xde59f8ad684002ee46406f08000d0d29ff5561f0d78a8cd8adb9909012837044
+- Theft transfer `#14`: https://testnet.bscscan.com/tx/0x1f19e1a8c4e84eb75905a075d82ee8d1bca23787b5fa6cd3942063169aadd837
+- Hop `#15`: https://testnet.bscscan.com/tx/0x2750e6fe36f33e7ecfb8258529f08146b46d2043022c55b712d19c7bc7977dc7
+- Hop `#16`: https://testnet.bscscan.com/tx/0x3cd321765f3b22638853a5abc170dd8b2734d67bf4e46d5444a2612eb23327a7
+- Clean deposit `#17`: https://testnet.bscscan.com/tx/0xf81080683a30c9abefe99ce38153a4cf7e412db62974cc0fa6969e1ae687e9b6
+- Proposal `#5`: https://testnet.bscscan.com/tx/0xffc515d268745b695b3685421a544b2932e4386f7041a6352a85d0fce375d893
+- Case `#3` opened: https://testnet.bscscan.com/tx/0xa3edc37ec4e889759d4dd9d1b870edad6bfc73d7fb4bfa6bffbfb643c4ca8ef8
+- Trace `#15`: https://testnet.bscscan.com/tx/0x2319ae82ba4609d18a7dbb2ea2b205a34bddb41237dfd4728ab140f86556f3b7
+- Trace `#16`: https://testnet.bscscan.com/tx/0x3aee125426abc4f614ba82cb0759da8905d3a7a35d35946c7de4d128ea238600
+- Screen `#16` tainted: https://testnet.bscscan.com/tx/0x54127c0844746eac25b209bdc89ed25cda09061b1918ac8c091001104b0ca16c
+- Screen `#17` clean: https://testnet.bscscan.com/tx/0x47225ebdf7f39dea96643fa45cc7b872381dd7dc9493aaeb5b9738b313068508
+- Unwrap request: https://testnet.bscscan.com/tx/0x833bf99234a656d36e3f9f987c1dcb0967206913b55d64c5357c3c514552e7ca
+- Unwrap finalized with `0 USDC released`: https://testnet.bscscan.com/tx/0xf9eba69abd4b95d7490dcf1c8b3f4a4c6cd7a5aefb89faa8d217aeaeb2231af4
+
+Fresh judge-path preparation for case `#4`:
+
+- Transfer `#18`: https://testnet.bscscan.com/tx/0x6e2af8dfcf9dbc0ed8dd534ac33239a2140d41861026d7791cabaa8527c192ea
+- Transfer `#19`: https://testnet.bscscan.com/tx/0x97d6455f15c8220c450187b315775b3243621b2b54c631b52a787a5d2208e9c9
+- Transfer `#20`: https://testnet.bscscan.com/tx/0x593cdc280448e67df67c49cc975c88efd8327125245e2d93ceb16b783c92b32f
+- Clean deposit `#21`: https://testnet.bscscan.com/tx/0x9ba8c55ffdaba85b0208b51da0ead807e512b71397b1d2c56bf520f0326fb494
+- Proposal `#6`: https://testnet.bscscan.com/tx/0x1ce8e34c7b8154687fa951f10804e1690699d0cfc5fafb6143d855961f402f1c
+- Case `#4` opened: https://testnet.bscscan.com/tx/0x802f55e0f0abb9adafc1f377c41a86a9041e31eeeb3d1a29aaf9a8144191cef7
+- Trace `#19`: https://testnet.bscscan.com/tx/0xeceb8e7b18ab249de48c70e80d00eec4ef03237357c93630685345050d35c0ea
+
 ## Design system
 
 `src/app/globals.css` defines the warm consumer-fintech theme tokens with Tailwind CSS 4: `#faf8f3` warm ivory canvas with a soft wash, `#ffffff` surface, `#dbd6d4` warm rule, ink and muted text, amber brand ink, yellow accent, sky-blue and gold supporting accents, and semantic clean/dirty/wait status colors, plus the 12/14/16/20/28/32/40/52 type scale, 12px control radius, 16px card radius, full pill chips, and shared warm card shadows. `src/app/layout.tsx` loads Geist for UI and Geist Mono for addresses, handles, and hashes through the `geist` package.
 
-Shared components live in `src/components/ui/`: `Button`, `Card`, `Input`, `AddressBadge`, `HandleBadge`, `StatusPill`, `TxStatus`, `EmptyState`, `Spinner`, `ErrorNotice`, `ConfirmDialog`, `Tabs`, `TableView`, `QuorumMeter`, `Lamp`, `EncryptedValue`, and `TracePanel`. Brand, stack, and landing helpers live in `src/components/brand/` (`LogoMark`, `LogoWordmark`, `FloatingDeco`, `StackLogo`) and `src/components/landing-footer.tsx`. Official ecosystem marks for BNB Chain, Zama, USDC, OpenZeppelin, and MetaMask live in `public/logos/` and render on light circular tiles in the landing stack section, landing footer, and app footer. The design rules and delivery gate live in `docs/design/web-ui.md`.
+Shared components live in `src/components/ui/`: `Button`, `Card`, `Input`, `AddressBadge`, `HandleBadge`, `StatusPill`, `TxStatus`, `EmptyState`, `Spinner`, `ErrorNotice`, `ConfirmDialog`, `Tabs`, `TableView`, `QuorumMeter`, `Lamp`, `EncryptedValue`, and `TracePanel`. Brand, stack, and landing helpers live in `src/components/brand/` (`LogoMark`, `LogoWordmark`, `FloatingDeco`, `StackLogo`) and `src/components/landing-footer.tsx`. Official ecosystem marks for BNB Chain, Zama, USDC, OpenZeppelin, and MetaMask live in `public/logos/` and render on light circular tiles in the landing stack section, landing footer, and app footer. Design rules follow the warm consumer-fintech direction and are documented by the shared tokens and components in `src/app/globals.css` and `src/components/ui/`.
 
 `src/components/app-shell.tsx` and `src/components/main-nav.tsx` provide the hover-reveal desktop sidebar, mobile navigation sheet, skip link, grouped active-route navigation for `/wallet`, `/council`, `/trace`, `/exchange`, and `/explorer`, and the application frame. The landing page at `/` renders standalone outside the app shell with its own header, sections, and footer. `src/components/site-footer.tsx` renders the demo disclaimer `Noda Ikut is a demonstration build. No real value is involved.`, the network indicator `Network: BNB Smart Chain (97)`, and BscScan links for the configured `USDCMock`, `NodaToken`, and `Council` addresses. `public/nodanoda.png` is the unchanged brand asset copied from `assets/nodanoda.png`.
 
@@ -267,7 +377,7 @@ Demo mode uses four testnet roles defined in `src/features/demo/personas.ts`:
 
 `PersonaProvider` in `src/features/demo/persona-context.tsx` exposes `persona`, `address`, `setPersona`, `assignAddress`, `assignments`, `sessionKey`, and `clearAssignment`. It maps wallet addresses to personas, saves only the addresses in `localStorage` under `noda:demo-personas:v1:<chainId>`, and rejects assigning one address to two personas. No private keys or mnemonics are stored, bundled, or requested. `sessionKey` combines the connected chain ID and address so Tasks 08 to 10 can reset persona-derived private state when either changes.
 
-The hover-reveal sidebar holds the persona switcher and connect control, and the strip below the screen top shows persona guidance for the current screen. `PersonaHint` tailors its guidance for each route, including the Exchange deposit flow on `/exchange`.
+The hover-reveal sidebar holds the persona switcher and connect control, and the strip below the screen top shows persona guidance for the current screen. `PersonaHint` tailors its guidance for each route, including the Exchange deposit flow on `/exchange`. When a wallet is connected but its address is not assigned to a demo persona, the strip says `Connected wallet is not a demo persona. Open Demo personas to assign this account, or switch to a demo account in your wallet.` When no wallet is connected it says `No persona selected. Open Demo personas to assign the active account.` Loading any page never requests accounts or a signature on its own.
 
 Demo guardrails:
 

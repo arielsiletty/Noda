@@ -25,6 +25,17 @@ typechain-types/
 *.key
 .keystore/
 
+# Demo capture artifacts and Synpress cache
+.demo-capture/
+.cache-synpress/
+
+# Local Remotion video workspace and rendered video/caption assets.
+# Only the poster is published from web/public/demo/.
+/video/
+/web/public/demo/noda-demo.mp4
+/web/public/demo/noda-demo.srt
+/web/public/demo/noda-demo.vtt
+
 # Logs
 *.log
 npm-debug.log*
