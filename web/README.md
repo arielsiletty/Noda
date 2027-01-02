@@ -53,7 +53,25 @@ Copy `.env.example` to `.env.local` and set the BSC testnet RPC endpoint:
 cp .env.example .env.local
 ```
 
-`NEXT_PUBLIC_BSC_TESTNET_RPC_URL` configures reads. When unset, reads fall back to `https://bsc-testnet.bnbchain.org`, which is rate limited and suitable for a read-only demo only. `NEXT_PUBLIC_EXCHANGE_ADDRESS` optionally sets the default `/exchange` deposit address when the connected wallet is not assigned the Exchange persona in demo mode. `NEXT_PUBLIC_CLEAN_PROOF_FRESHNESS_SECONDS` sets the display-only clean proof freshness window in seconds and defaults to `600` when unset or invalid. Never commit `.env.local`.
+`NEXT_PUBLIC_BSC_TESTNET_RPC_URL` configures reads. When unset, reads fall back to `https://bsc-testnet.bnbchain.org`, which is rate limited and suitable for a read-only demo only. `NEXT_PUBLIC_EXCHANGE_ADDRESS` optionally sets the default `/exchange` deposit address when the connected wallet is not assigned the Exchange persona in demo mode. The example value is the public Exchange demo account from the chain 97 seed. `NEXT_PUBLIC_CLEAN_PROOF_FRESHNESS_SECONDS` sets the display-only clean proof freshness window in seconds and defaults to `600` when unset or invalid. Never commit `.env.local`.
+
+## Hosting
+
+The web app deploys with Vercel Git integration. No Vercel CLI, access token, or `vercel build` step is needed.
+
+1. Import this repository in Vercel and set the project root directory to `web`.
+2. Use the Next.js framework preset and Node.js 22.x, with production branch `main`, install command default, and build command `npm run build`.
+3. Set production environment variables in Vercel Project Settings, not in the repository:
+   - `NEXT_PUBLIC_BSC_TESTNET_RPC_URL`: public chain 97 RPC endpoint. Leaving it unset uses the rate-limited public fallback.
+   - `NEXT_PUBLIC_EXCHANGE_ADDRESS`: optional default exchange address. For the chain 97 seed, use `0x2872238f17979d72A0E86aA028C69D7925cD1559`.
+   - `NEXT_PUBLIC_CLEAN_PROOF_FRESHNESS_SECONDS`: optional, defaults to `600`.
+4. Push to `main`. Vercel builds and deploys automatically, and the default `*.vercel.app` URL serves HTTPS.
+
+Every `NEXT_PUBLIC_` value is embedded in the browser bundle. Do not place private keys, seed phrases, deployer or council credentials, or backend provider secrets in Vercel environment variables. The Vercel project only needs public configuration. If `NEXT_PUBLIC_BSC_TESTNET_RPC_URL` embeds a provider key, treat that key as public and rate limited.
+
+`next.config.ts` ships COOP and COEP headers for multi-threaded Zama WASM and the other security headers listed below. Verify them on the production URL. If a wallet flow breaks under cross-origin isolation, remove only COOP and COEP and keep the remaining headers.
+
+The footer shows `Network: BNB Smart Chain Testnet (97)` and links configured `USDCMock`, `NodaToken`, and `Council` addresses to BscScan. Zero or invalid addresses are omitted from the footer while the contracts-not-configured banner explains what is missing.
 
 ## Folder structure
 
@@ -231,7 +249,7 @@ The pending request list uses the same flat paper-ledger card layout as the rest
 
 Shared components live in `src/components/ui/`: `Button`, `Card`, `Input`, `AddressBadge`, `HandleBadge`, `StatusPill`, `TxStatus`, `EmptyState`, `Spinner`, `ErrorNotice`, `ConfirmDialog`, `Tabs`, `TableView`, `QuorumMeter`, `Lamp`, `EncryptedValue`, and `TracePanel`. The design rules and delivery gate live in `docs/design/web-ui.md`.
 
-`src/components/app-shell.tsx` and `src/components/main-nav.tsx` provide the top bar, skip link, active-route navigation for `/wallet`, `/council`, `/trace`, `/exchange`, and `/explorer`, and the testnet footer disclaimer `Noda Ikut is a testnet prototype. No real value is involved.` `public/logo.png` is the unchanged brand asset copied from `assets/logo.png`.
+`src/components/app-shell.tsx` and `src/components/main-nav.tsx` provide the top bar, skip link, active-route navigation for `/wallet`, `/council`, `/trace`, `/exchange`, and `/explorer`, and the application frame. `src/components/site-footer.tsx` renders the testnet disclaimer `Noda Ikut is a testnet prototype. No real value is involved.`, the network indicator `Network: BNB Smart Chain Testnet (97)`, and BscScan links for the configured `USDCMock`, `NodaToken`, and `Council` addresses. `public/logo.png` is the unchanged brand asset copied from `assets/logo.png`.
 
 ## Demo mode personas
 
@@ -271,7 +289,7 @@ Tests cover address normalization, duplicate prevention, per-chain persistence, 
 
 All contract addresses and ABIs come from `src/lib/contracts/`; no component hardcodes an address.
 
-- `src/config/deployments/bscTestnet.json` holds `usdcMock`, `nodaToken`, `council`, and `quarantine` for chain 97 plus `deploymentBlock` for log scans. The committed placeholder uses zero addresses and block `0` until deployment.
+- `src/config/deployments/bscTestnet.json` holds the deployed chain 97 addresses for `usdcMock`, `nodaToken`, `council`, and `quarantine`, plus `deploymentBlock` `151947286` for log scans. `./scripts/sync-contracts --placeholder` can restore zero addresses and block `0` for a fresh local layout.
 - `scripts/sync-contracts` (run from the repository root) reads `contracts/ignition/deployments/chain-97/deployed_addresses.json`, resolves the `USDCMock`, `NodaToken`, and `Council` outputs plus the quarantine address (`--quarantine`, `QUARANTINE_ADDRESS`, a `#Quarantine` output, or `contracts/ignition/parameters/bscTestnet.json`), accepts the earliest scan block with `--block` or `DEPLOYMENT_BLOCK`, and writes `web/src/config/deployments/bscTestnet.json`. It fails loudly on missing or invalid addresses. `./scripts/sync-contracts --placeholder` writes the zero-address placeholder with block `0`.
 - `contracts/scripts/export-frontend.ts` (`npm run export:frontend`) generates `src/lib/contracts/abis/nodaToken.ts`, `council.ts`, and `usdcMock.ts` from the Hardhat artifacts as `as const` ABI objects and writes `src/config/deployments/bscTestnet.json` from the chain 97 Ignition deployment, including the earliest deployment block from the journal. `contracts/scripts/export-abis.ts` exports only the ABIs. Run `cd contracts && npm run build && npm run export:frontend`; reruns produce identical files, so drift is visible in git diff.
 - `src/lib/contracts/addresses.ts` validates the deployment JSON, exposes `contractAddresses`, `deploymentStartBlock`, `getMissingContractKeys()`, `contractsConfigured`, and `requireContractAddress()`. `src/lib/contracts/client.ts` defines `BSC_TESTNET_ID = 97`, the shared `publicClient`, and typed `getNodaTokenContract()`, `getCouncilContract()`, and `getUsdcMockContract()` helpers. `src/lib/contracts/index.ts` is the barrel export.

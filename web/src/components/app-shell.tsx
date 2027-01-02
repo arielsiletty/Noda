@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ConnectButton } from "@/components/connect-button";
 import { ContractConfigBanner } from "@/components/contract-config-banner";
 import { MainNav } from "@/components/main-nav";
+import { SiteFooter } from "@/components/site-footer";
 import { StatusPill } from "@/components/ui";
 import { PersonaHint, PersonaSwitcher } from "@/features/demo";
 
@@ -61,12 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      <footer className="border-t border-rule bg-canvas">
-        <div className="mx-auto flex max-w-[1200px] flex-col gap-1 px-4 py-6 text-sm text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>Noda Ikut is a testnet prototype. No real value is involved.</p>
-          <p>BNB Smart Chain Testnet, chain 97</p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
