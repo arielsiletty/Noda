@@ -269,7 +269,7 @@ function ExchangeWorkspace({
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="flex flex-col gap-8">
         <section
           aria-labelledby="deposits-heading"
           className="flex min-w-0 flex-col gap-4"

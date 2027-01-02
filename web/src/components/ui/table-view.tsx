@@ -25,7 +25,7 @@ export function TableView<T>({
   if (rows.length === 0 && empty) {
     return (
       <div className={className}>
-        <div className="hidden md:block">
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full border-collapse text-left text-sm">
             {caption ? <caption className="sr-only">{caption}</caption> : null}
             <thead>
@@ -57,7 +57,7 @@ export function TableView<T>({
 
   return (
     <div className={className}>
-      <div className="hidden md:block">
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full border-collapse text-left text-sm">
           {caption ? <caption className="sr-only">{caption}</caption> : null}
           <thead>

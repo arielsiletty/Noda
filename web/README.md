@@ -55,7 +55,7 @@ Copy `.env.example` to `.env.local` and set the BSC testnet RPC endpoint:
 cp .env.example .env.local
 ```
 
-`NEXT_PUBLIC_BSC_TESTNET_RPC_URL` configures reads. When unset, reads fall back to `https://bsc-testnet.bnbchain.org`, which is rate limited and suitable for a read-only demo only. `NEXT_PUBLIC_EXCHANGE_ADDRESS` optionally sets the default `/exchange` deposit address when the connected wallet is not assigned the Exchange persona in demo mode. The example value is the public Exchange demo account from the chain 97 seed. `NEXT_PUBLIC_CLEAN_PROOF_FRESHNESS_SECONDS` sets the display-only clean proof freshness window in seconds and defaults to `600` when unset or invalid. Never commit `.env.local`.
+`NEXT_PUBLIC_BSC_TESTNET_RPC_URL` configures reads. When unset, reads fall back to `https://bsc-testnet-rpc.publicnode.com`, which is rate limited and suitable for a read-only demo only. `NEXT_PUBLIC_EXCHANGE_ADDRESS` optionally sets the default `/exchange` deposit address when the connected wallet is not assigned the Exchange persona in demo mode. The example value is the public Exchange demo account from the chain 97 seed. `NEXT_PUBLIC_CLEAN_PROOF_FRESHNESS_SECONDS` sets the display-only clean proof freshness window in seconds and defaults to `600` when unset or invalid. Never commit `.env.local`.
 
 ## Hosting
 
@@ -108,7 +108,7 @@ web/
 
 ## Providers and wallet connection
 
-`src/providers/providers.tsx` is a Client Component that wraps the app in wagmi (chain 97, injected connector, `NEXT_PUBLIC_BSC_TESTNET_RPC_URL` or the `https://bsc-testnet.bnbchain.org` fallback), React Query, and `PersonaProvider`. The root layout stays a Server Component and only renders `<Providers>`. `ZamaProvider` lives in `src/providers/zama-provider.tsx` and is mounted only by `src/app/wallet/page.tsx` and `src/app/exchange/page.tsx`, so `/council`, `/trace`, and `/explorer` do not load the Zama SDK bundle. Navigation disables prefetch for `/wallet` and `/exchange` so public routes do not prefetch those Zama route chunks. All `@zama-fhe/*` imports live in `src/providers/zama-provider.tsx` and `src/features/wallet/wallet-zama.ts`.
+`src/providers/providers.tsx` is a Client Component that wraps the app in wagmi (chain 97, injected connector, `NEXT_PUBLIC_BSC_TESTNET_RPC_URL` or the `https://bsc-testnet-rpc.publicnode.com` fallback), React Query, and `PersonaProvider`. The root layout stays a Server Component and only renders `<Providers>`. `ZamaProvider` lives in `src/providers/zama-provider.tsx` and is mounted only by `src/app/wallet/page.tsx` and `src/app/exchange/page.tsx`, so `/council`, `/trace`, and `/explorer` do not load the Zama SDK bundle. Navigation disables prefetch for `/wallet` and `/exchange` so public routes do not prefetch those Zama route chunks. All `@zama-fhe/*` imports live in `src/providers/zama-provider.tsx` and `src/features/wallet/wallet-zama.ts`.
 
 `src/providers/decryption-state-reset.tsx` sits inside the root query and persona providers. It watches the connected chain, account, and configured token, council, and USDCMock addresses, and removes all cached `["zama.decryption"]` queries whenever that scope changes. Wallet reveal state also resets on hide, account, chain, token, or handle changes, while exchange screening and proof results live in an in-memory workspace keyed by chain, token, active exchange address, and connected address.
 
