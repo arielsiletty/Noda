@@ -61,7 +61,7 @@ function WrongNetworkState() {
     <div className="flex flex-col gap-4">
       <EmptyState
         title="Wrong network"
-        description="Noda runs on BNB Smart Chain Testnet (chain 97) or localhost (chain 31337). Switch networks to see your wallet."
+        description="Noda runs on BNB Smart Chain (chain 97) or localhost (chain 31337). Switch networks to see your wallet."
         action={
           <Button
             variant="primary"
@@ -71,7 +71,7 @@ function WrongNetworkState() {
             }}
             disabled={isSwitching}
           >
-            {isSwitching ? "Switching..." : "Switch to BNB Smart Chain Testnet"}
+            {isSwitching ? "Switching..." : "Switch to BNB Smart Chain"}
           </Button>
         }
       />
@@ -85,7 +85,7 @@ function WrongNetworkState() {
             </Button>
           }
         >
-          Switch to BNB Smart Chain Testnet, chain 97, in your wallet.
+          Switch to BNB Smart Chain, chain 97, in your wallet.
         </ErrorNotice>
       ) : null}
     </div>
@@ -132,7 +132,7 @@ function MissingContractsState({
 
 function MetaItem({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 bg-canvas px-6 py-4 sm:px-8">
+    <div className="flex min-w-0 flex-col gap-1 bg-surface px-6 py-4 sm:px-8">
       <dt className="text-xs font-medium text-ink-muted">{label}</dt>
       <dd className="text-sm font-medium text-ink">{children}</dd>
     </div>
@@ -166,9 +166,9 @@ function WalletBalanceCard({
   return (
     <section
       aria-labelledby="balance-heading"
-      className="rounded-card border border-rule bg-canvas"
+      className="overflow-hidden rounded-card border border-rule bg-surface shadow-card"
     >
-      <div className="flex flex-col gap-8 p-6 sm:p-8">
+      <div className="flex flex-col gap-6 bg-surface p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-col gap-1">
             <h2
@@ -196,11 +196,11 @@ function WalletBalanceCard({
             hideLabel="Hide"
             pendingLabel={reveal.pendingLabel}
             errorMessage={reveal.errorMessage}
-            valueClassName="text-4xl font-semibold sm:text-5xl"
+            valueClassName="text-4xl font-bold sm:text-5xl"
           />
           {!hasHandle ? (
             <p className="text-sm text-ink-muted">
-              No encrypted balance handle yet. Wrap test USDC to create one.
+              No encrypted balance handle yet. Wrap USDC to create one.
             </p>
           ) : null}
         </div>
@@ -423,7 +423,7 @@ export function WalletOverview() {
     content = (
       <EmptyState
         title="Connect a wallet"
-        description="Connect a wallet on BNB Smart Chain Testnet to view token metadata and reveal your encrypted balance."
+        description="Connect a wallet on BNB Smart Chain to view token metadata and reveal your encrypted balance."
         action={<ConnectButton variant="primary" />}
       />
     );
@@ -459,7 +459,7 @@ export function WalletOverview() {
             </StatusPill>
             <span className="text-xs text-ink-muted">
               {chainMode === "live"
-                ? "BNB Smart Chain Testnet, chain 97"
+                ? "BNB Smart Chain, chain 97"
                 : "Localhost, chain 31337"}
             </span>
           </div>

@@ -1,3 +1,4 @@
+import { STACK_ITEMS, StackLogo } from "@/components/brand/stack-logos";
 import {
   CONTRACT_LABELS,
   contractAddresses,
@@ -26,11 +27,33 @@ export function SiteFooter({
   });
 
   return (
-    <footer className="border-t border-rule bg-canvas">
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-3 px-4 py-6 text-sm text-ink-muted sm:px-6">
+    <footer className="mt-10 border-t border-rule py-8 text-sm text-ink-muted">
+      <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-6">
-          <p>Noda Ikut is a testnet prototype. No real value is involved.</p>
-          <p>Network: BNB Smart Chain Testnet (97)</p>
+          <p>Noda Ikut is a demonstration build. No real value is involved.</p>
+          <p>Network: BNB Smart Chain (97)</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span>Built with</span>
+          <ul
+            aria-label="Technology stack"
+            className="flex flex-wrap items-center gap-x-4 gap-y-2"
+          >
+            {STACK_ITEMS.map((item) => (
+              <li key={item.key}>
+                <a
+                  href={item.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`${item.name} (opens in a new tab)`}
+                  className="inline-flex min-h-7 items-center gap-1.5 text-xs font-medium text-ink-muted transition-colors duration-150 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink motion-reduce:transition-none"
+                >
+                  <StackLogo item={item} size={18} />
+                  {item.name}
+                </a>
+              </li>
+            ))}
+          </ul>
         </div>
         {contracts.length > 0 ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -47,7 +70,7 @@ export function SiteFooter({
                     rel="noreferrer"
                     aria-label={`View ${contract.label} contract on BscScan (opens in a new tab)`}
                     title={contract.address}
-                    className="inline-flex min-h-11 items-center font-medium text-ink underline underline-offset-2 transition-colors duration-150 hover:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink motion-reduce:transition-none"
+                    className="inline-flex min-h-11 items-center font-medium text-brand-ink underline underline-offset-4 transition-colors duration-150 hover:text-brand-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink motion-reduce:transition-none"
                   >
                     {contract.label}
                   </a>

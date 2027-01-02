@@ -360,7 +360,7 @@ export function ExchangeCleanProofs({
       {!canCheck ? (
         <div
           id={noteId}
-          className="flex max-w-2xl flex-col gap-1 rounded-card border border-rule bg-canvas p-3"
+          className="flex max-w-2xl flex-col gap-1 rounded-card border border-rule bg-surface p-3 shadow-card"
         >
           <p className="text-sm font-semibold text-ink">
             {!isConnected || !connectedAddress
@@ -376,7 +376,7 @@ export function ExchangeCleanProofs({
       ) : null}
 
       {isPending ? (
-        <div className="rounded-card border border-rule bg-canvas p-6">
+        <div className="rounded-card border border-rule bg-surface p-6 shadow-card">
           <Spinner label="Reading clean proofs" />
         </div>
       ) : isError ? (

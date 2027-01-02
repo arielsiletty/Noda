@@ -15,7 +15,7 @@ export function ErrorNotice({
   return (
     <div
       role="alert"
-      className={`flex flex-col gap-2 rounded-card border border-rule bg-canvas p-4 ${className}`.trim()}
+      className={`flex flex-col gap-2 rounded-card border border-status-dirty/25 bg-status-dirty/5 p-4 ${className}`.trim()}
     >
       <div className="flex items-start gap-2">
         <BlockedIcon className="mt-0.5 h-4 w-4 shrink-0 text-status-dirty" />

@@ -379,9 +379,12 @@ function ThresholdStrip({ overview }: { overview: CouncilOverview }) {
   ];
 
   return (
-    <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-card border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-4">
+    <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-card border border-rule bg-rule shadow-card sm:grid-cols-2 lg:grid-cols-4">
       {items.map((item) => (
-        <div key={item.kind} className="flex flex-col gap-1 bg-canvas p-4">
+        <div
+          key={item.kind}
+          className="flex flex-col gap-1 bg-surface-tint p-4"
+        >
           <dt className="text-sm font-medium text-ink">{item.label}</dt>
           <dd className="text-xl font-semibold text-ink tabular-nums">
             {overview.thresholds[item.kind]} of {overview.memberCount}
@@ -740,7 +743,7 @@ function CreateProposalCard({
   return (
     <section
       aria-labelledby="create-proposal-heading"
-      className="flex flex-col gap-5 rounded-card border border-rule bg-canvas p-6 sm:p-8"
+      className="flex flex-col gap-5 rounded-card border border-rule bg-surface p-6 shadow-card sm:p-8"
     >
       <div className="flex flex-col gap-1">
         <h2
@@ -1205,7 +1208,7 @@ function TransferFeedSection({
       </p>
 
       {isPending ? (
-        <div className="rounded-card border border-rule bg-canvas p-6">
+        <div className="rounded-card border border-rule bg-surface p-6 shadow-card">
           <Spinner label="Reading public transfers" />
         </div>
       ) : isError ? (
@@ -1451,7 +1454,7 @@ function CaseSummarySection({
       </p>
 
       {isPending ? (
-        <div className="rounded-card border border-rule bg-canvas p-6">
+        <div className="rounded-card border border-rule bg-surface p-6 shadow-card">
           <Spinner label="Reading council cases" />
         </div>
       ) : isError ? (
@@ -1673,7 +1676,7 @@ function PendingUnwrapsSection({
       </p>
 
       {isPending ? (
-        <div className="rounded-card border border-rule bg-canvas p-6">
+        <div className="rounded-card border border-rule bg-surface p-6 shadow-card">
           <Spinner label="Reading pending unwrap requests" />
         </div>
       ) : isError ? (
@@ -1949,7 +1952,7 @@ function CouncilContent({
   let readOnlyNotice: ReactNode = null;
   if (!isConnected || !account) {
     readOnlyNotice = (
-      <div className="flex items-start gap-3 rounded-card border border-rule bg-canvas p-4">
+      <div className="flex items-start gap-3 rounded-card border border-rule bg-surface p-4 shadow-card">
         <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
         <p className="text-sm text-ink">
           You are viewing the council room read-only. Connect a council member
@@ -1960,7 +1963,7 @@ function CouncilContent({
   } else if (overview) {
     if (!isMember) {
       readOnlyNotice = (
-        <div className="flex items-start gap-3 rounded-card border border-rule bg-canvas p-4">
+        <div className="flex items-start gap-3 rounded-card border border-rule bg-surface p-4 shadow-card">
           <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
           <p className="text-sm text-ink">
             Only council members can propose or approve. The proposal list stays
@@ -1970,11 +1973,11 @@ function CouncilContent({
       );
     } else if (chainId !== BSC_TESTNET_ID) {
       readOnlyNotice = (
-        <div className="flex items-start gap-3 rounded-card border border-rule bg-canvas p-4">
+        <div className="flex items-start gap-3 rounded-card border border-rule bg-surface p-4 shadow-card">
           <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
           <p className="text-sm text-ink">
-            Switch to BNB Smart Chain Testnet, chain 97, to propose or approve
-            with this council member wallet.
+            Switch to BNB Smart Chain, chain 97, to propose or approve with this
+            council member wallet.
           </p>
         </div>
       );
@@ -2066,7 +2069,7 @@ function CouncilContent({
           </p>
         </div>
         {overviewQuery.isPending ? (
-          <div className="rounded-card border border-rule bg-canvas p-6">
+          <div className="rounded-card border border-rule bg-surface p-6 shadow-card">
             <Spinner label="Reading council contract" />
           </div>
         ) : overviewQuery.isError || !overview ? (
@@ -2129,7 +2132,7 @@ function CouncilContent({
         </div>
 
         {proposalsQuery.isPending ? (
-          <div className="rounded-card border border-rule bg-canvas p-6">
+          <div className="rounded-card border border-rule bg-surface p-6 shadow-card">
             <Spinner label="Reading council proposals" />
           </div>
         ) : proposalsQuery.isError ? (

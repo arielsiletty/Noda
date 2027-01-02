@@ -36,7 +36,7 @@ describe("ContractConfigBanner", () => {
     expect(alert.textContent).toContain("Contracts not configured");
     expect(alert.textContent).toContain("USDCMock, Council");
     expect(alert.textContent).toContain(
-      "Deploy the contracts to BNB Smart Chain Testnet",
+      "Deploy the contracts to BNB Smart Chain",
     );
   });
 });

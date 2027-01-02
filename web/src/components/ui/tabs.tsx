@@ -62,7 +62,7 @@ export function Tabs({
       <div
         role="tablist"
         aria-label={ariaLabel}
-        className="flex gap-1 overflow-x-auto border-b border-rule"
+        className="no-scrollbar flex gap-5 overflow-x-auto border-b border-rule"
       >
         {items.map((item, index) => {
           const selected = item.id === active;
@@ -80,10 +80,10 @@ export function Tabs({
               tabIndex={selected ? 0 : -1}
               onClick={() => select(item.id)}
               onKeyDown={(event) => handleKeyDown(event, index)}
-              className={`inline-flex min-h-11 shrink-0 items-center border-b-2 px-3 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink motion-reduce:transition-none ${
+              className={`relative inline-flex min-h-11 shrink-0 items-center px-0.5 text-sm transition-colors duration-150 outline-none after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full focus-visible:ring-3 focus-visible:ring-brand-ink/20 motion-reduce:transition-none ${
                 selected
-                  ? "border-brand-ink font-semibold text-ink"
-                  : "border-transparent font-medium text-ink-muted hover:border-rule hover:text-ink"
+                  ? "font-semibold text-ink after:bg-ink"
+                  : "font-medium text-ink-muted after:bg-transparent hover:text-ink"
               }`}
             >
               {item.label}
@@ -98,7 +98,7 @@ export function Tabs({
           role="tabpanel"
           aria-labelledby={`${baseId}-tab-${item.id}`}
           hidden={item.id !== active}
-          className="pt-4"
+          className="pt-5"
         >
           {item.content}
         </div>

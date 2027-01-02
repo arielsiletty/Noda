@@ -375,7 +375,7 @@ describe("CouncilRoom unconfigured and read-only states", () => {
 
     expect(await screen.findByText("Council member")).toBeTruthy();
     expect(
-      await screen.findByText(/Switch to BNB Smart Chain Testnet, chain 97/),
+      await screen.findByText(/Switch to BNB Smart Chain, chain 97/),
     ).toBeTruthy();
     expect(
       screen.queryByRole("heading", { name: "Create proposal" }),

@@ -34,7 +34,7 @@ export function Input({
         id={inputId}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={`min-h-11 w-full rounded-control border bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink disabled:cursor-not-allowed disabled:opacity-60 ${
+        className={`min-h-11 w-full rounded-control border bg-surface px-3 py-2 text-base text-ink transition-colors duration-150 outline-none placeholder:text-ink-muted hover:border-rule-strong focus-visible:border-brand-ink focus-visible:ring-3 focus-visible:ring-brand-ink/20 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none ${
           error ? "border-status-dirty" : "border-rule"
         } ${className}`.trim()}
         {...props}

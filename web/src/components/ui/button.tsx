@@ -5,17 +5,17 @@ export type ButtonVariant = "primary" | "secondary" | "danger" | "quiet";
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "border-accent bg-accent text-ink hover:border-ink active:border-ink active:bg-accent-soft",
+    "border-accent bg-accent text-brand-deep hover:brightness-105 active:translate-y-px active:brightness-95",
   secondary:
-    "border-rule bg-transparent text-ink hover:border-ink hover:bg-surface active:bg-canvas",
+    "border-rule bg-surface text-ink hover:border-rule-strong hover:bg-surface-tint active:bg-accent-soft",
   danger:
-    "border-status-dirty bg-transparent text-status-dirty hover:bg-surface active:bg-canvas",
+    "border-status-dirty/30 bg-status-dirty/10 text-status-dirty hover:border-status-dirty/50 hover:bg-status-dirty/15 active:bg-status-dirty/20",
   quiet:
-    "border-transparent bg-transparent text-ink-muted hover:text-ink hover:bg-surface",
+    "border-transparent bg-transparent text-brand-ink hover:bg-accent-soft hover:text-brand-deep active:bg-accent-soft",
 };
 
 const baseClasses =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-control border px-4 text-sm font-semibold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-control border px-4 text-sm font-medium whitespace-nowrap transition-[background-color,border-color,color,filter,transform] duration-150 outline-none select-none focus-visible:border-brand-ink focus-visible:ring-3 focus-visible:ring-brand-ink/20 motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0";
 
 export function buttonClassName({
   variant = "secondary",

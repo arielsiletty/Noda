@@ -40,10 +40,12 @@ export function QuorumMeter({
         aria-valuemax={total}
         aria-valuenow={clamped}
         aria-valuetext={`${approvals} of ${total} approvals, ${threshold} needed`}
-        className="h-px w-full overflow-hidden bg-rule"
+        className="h-2 w-full overflow-hidden rounded-full bg-surface-tint ring-1 ring-rule/70"
       >
         <div
-          className={`h-px ${met ? "bg-status-clean" : "bg-brand-ink"}`}
+          className={`h-full rounded-full transition-[width] duration-150 motion-reduce:transition-none ${
+            met ? "bg-status-clean" : "bg-highlight"
+          }`}
           style={{ width: `${percent}%` }}
         />
       </div>

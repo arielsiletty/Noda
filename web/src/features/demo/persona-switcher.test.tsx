@@ -235,7 +235,7 @@ describe("PersonaSwitcher", () => {
     fireEvent.click(screen.getByRole("button", { name: "Demo personas" }));
 
     expect(
-      screen.getByText(/Demo personas work on BNB Smart Chain Testnet/),
+      screen.getByText(/Demo personas work on BNB Smart Chain/),
     ).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: /Assign current address/ }),

@@ -48,7 +48,7 @@ export function ConfirmDialog({
       onClose={() => {
         if (open) onClose();
       }}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-card border border-rule bg-surface p-0 text-ink shadow-[0_12px_32px_rgba(13,4,31,0.14)] backdrop:bg-brand-deep/50"
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-card border border-rule bg-surface p-0 text-ink shadow-raised backdrop:bg-ink/30 backdrop:backdrop-blur-sm"
     >
       <div className="flex flex-col gap-4 p-6">
         <div className="flex flex-col gap-2">

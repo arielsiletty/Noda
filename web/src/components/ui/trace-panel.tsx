@@ -37,7 +37,7 @@ export function TracePanel({
   return (
     <aside
       aria-label="Trace details"
-      className={`rounded-card border border-rule bg-surface p-4 ${className}`.trim()}
+      className={`rounded-card border border-rule bg-surface p-4 shadow-card ${className}`.trim()}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -53,7 +53,7 @@ export function TracePanel({
             type="button"
             onClick={onClose}
             aria-label="Close details"
-            className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-control border border-rule text-ink transition-colors duration-150 hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink motion-reduce:transition-none"
+            className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-control border border-rule bg-surface text-ink-muted transition-colors duration-150 hover:bg-surface-tint hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink motion-reduce:transition-none"
           >
             <CloseIcon className="h-4 w-4" />
           </button>

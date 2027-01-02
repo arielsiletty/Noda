@@ -28,7 +28,7 @@ export type PersonaDefinition = {
 
 export type PersonaAssignments = Partial<Record<PersonaId, string>>;
 
-export const DEMO_NO_VALUE_LABEL = "Testnet demo, no real value";
+export const DEMO_NO_VALUE_LABEL = "Demo mode, no real value";
 export const PERSONA_STORAGE_PREFIX = "noda:demo-personas:v1";
 export const DEMO_CHAIN_IDS = [97, 31337] as const;
 
@@ -41,10 +41,9 @@ export const PERSONAS: readonly PersonaDefinition[] = [
     accent: "brand",
     icon: "victim",
     guidance:
-      "Wrap test USDC, send the opening transfer to the Thief, and follow the public trail.",
+      "Wrap USDC, send the opening transfer to the Thief, and follow the public trail.",
     screenGuidance: {
-      wallet:
-        "Wrap test USDC and send the opening transfer to the Thief account.",
+      wallet: "Wrap USDC and send the opening transfer to the Thief account.",
       council:
         "This account is not a council member. Proposals stay read-only here.",
       trace:

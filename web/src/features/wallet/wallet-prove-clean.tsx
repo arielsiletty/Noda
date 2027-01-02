@@ -244,7 +244,7 @@ function TransactionHashBadge({ hash }: { hash: string }) {
         type="button"
         onClick={() => copy(hash)}
         aria-label={`Copy transaction hash ${short}`}
-        className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-control border border-rule bg-canvas px-2 text-xs font-semibold text-ink transition-colors duration-150 hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink motion-reduce:transition-none"
+        className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-control border border-rule bg-surface px-2 text-xs font-semibold text-ink-muted transition-colors duration-150 hover:bg-surface-tint hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink motion-reduce:transition-none"
       >
         <CopyIcon className="h-3.5 w-3.5" />
         <span aria-live="polite">
@@ -540,7 +540,7 @@ export function WalletProveCleanCard({
   return (
     <section
       aria-labelledby="prove-clean-heading"
-      className="flex flex-col gap-5 rounded-card border border-rule bg-canvas p-6 sm:p-8"
+      className="flex flex-col gap-5 rounded-card border border-rule bg-surface p-6 shadow-card sm:p-8"
     >
       <div className="flex flex-col gap-1">
         <h2

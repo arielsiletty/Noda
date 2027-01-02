@@ -326,7 +326,7 @@ function ExchangeWorkspace({
           {!canScreen ? (
             <div
               id={screenNoteId}
-              className="flex flex-col gap-1 rounded-card border border-rule bg-canvas p-3"
+              className="flex flex-col gap-1 rounded-card border border-rule bg-surface p-3 shadow-card"
             >
               <p className="text-sm font-semibold text-ink">
                 {!isConnected || !connectedAddress
@@ -387,7 +387,7 @@ function ExchangeWorkspace({
           ) : null}
 
           {isPending ? (
-            <div className="rounded-card border border-rule bg-canvas p-6">
+            <div className="rounded-card border border-rule bg-surface p-6 shadow-card">
               <Spinner label="Reading exchange deposits" />
             </div>
           ) : isError ? (
@@ -441,7 +441,7 @@ function ExchangeWorkspace({
           </h2>
           {selectedDeposit ? (
             <>
-              <div className="flex flex-col gap-2 rounded-card border border-rule bg-canvas p-4">
+              <div className="flex flex-col gap-2 rounded-card border border-rule bg-surface p-4 shadow-card">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <p className="text-xs font-medium text-ink-muted">
@@ -570,7 +570,7 @@ export function ExchangeDesk({
 
       <section
         aria-labelledby="deposit-address-heading"
-        className="flex flex-col gap-4 rounded-card border border-rule bg-canvas p-4 sm:p-6"
+        className="flex flex-col gap-4 rounded-card border border-rule bg-surface p-4 shadow-card sm:p-6"
       >
         <div className="flex flex-col gap-1">
           <h2

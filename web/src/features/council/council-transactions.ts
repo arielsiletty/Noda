@@ -14,7 +14,7 @@ const UINT64_MAX = (1n << 64n) - 1n;
 export class CouncilWrongChainError extends Error {
   constructor() {
     super(
-      "Switch to BNB Smart Chain Testnet, chain 97, before sending this transaction.",
+      "Switch to BNB Smart Chain, chain 97, before sending this transaction.",
     );
     this.name = "CouncilWrongChainError";
   }
@@ -415,7 +415,7 @@ export function describeCouncilError(error: unknown): string {
       return "The wallet rejected the transaction.";
     }
     if (message.includes("insufficient funds")) {
-      return "The wallet does not have enough testnet BNB for gas.";
+      return "The wallet does not have enough BNB for gas.";
     }
   }
   if (errorTexts(error).some((text) => text.includes("revert"))) {

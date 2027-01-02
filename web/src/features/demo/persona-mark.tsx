@@ -3,7 +3,7 @@ import type { PersonaAccent, PersonaDefinition } from "./personas";
 
 const accentClasses: Record<PersonaAccent, string> = {
   brand: "text-brand-ink",
-  deep: "text-brand-deep",
+  deep: "text-brand-indigo",
   ink: "text-ink",
   muted: "text-ink-muted",
 };

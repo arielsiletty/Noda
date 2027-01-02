@@ -217,9 +217,7 @@ describe("ExplorerView public ledger", () => {
     expect(within(stats).getByText("1 hour")).toBeTruthy();
     expect(within(stats).getByText("Token address")).toBeTruthy();
     expect(within(stats).getByText("Underlying address")).toBeTruthy();
-    expect(
-      within(stats).getByText("BNB Smart Chain Testnet, chain 97"),
-    ).toBeTruthy();
+    expect(within(stats).getByText("BNB Smart Chain, chain 97")).toBeTruthy();
     expect(within(stats).getByText(truncateHex(TOKEN))).toBeTruthy();
     expect(within(stats).getByText(truncateHex(UNDERLYING))).toBeTruthy();
 

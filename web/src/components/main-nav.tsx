@@ -1,47 +1,106 @@
 "use client";
 
+import {
+  ArrowLeftRightIcon,
+  GlobeIcon,
+  LandmarkIcon,
+  WalletIcon,
+  WaypointsIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ComponentType } from "react";
 
-const links = [
-  { href: "/wallet", label: "Wallet" },
-  { href: "/council", label: "Council Room" },
-  { href: "/trace", label: "Trace Map" },
-  { href: "/exchange", label: "Exchange Desk" },
-  { href: "/explorer", label: "Public View" },
+const ITEM =
+  "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-brand-ink/20 motion-reduce:transition-none";
+const ITEM_IDLE = "text-ink-muted hover:bg-surface-tint hover:text-ink";
+const ITEM_ACTIVE = "bg-accent-soft text-brand-ink";
+
+const NAV_GROUPS: Array<{
+  label: string;
+  links: Array<{
+    href: string;
+    label: string;
+    icon: ComponentType<{ className?: string }>;
+  }>;
+}> = [
+  {
+    label: "Workspace",
+    links: [
+      { href: "/wallet", label: "Wallet", icon: WalletIcon },
+      { href: "/council", label: "Council Room", icon: LandmarkIcon },
+      { href: "/trace", label: "Trace Map", icon: WaypointsIcon },
+      {
+        href: "/exchange",
+        label: "Exchange Desk",
+        icon: ArrowLeftRightIcon,
+      },
+    ],
+  },
+  {
+    label: "Public",
+    links: [{ href: "/explorer", label: "Public View", icon: GlobeIcon }],
+  },
 ];
 
-export function MainNav() {
+function labelClass(rail: boolean): string {
+  return [
+    "whitespace-nowrap transition-[opacity,translate] duration-[180ms] ease-out motion-reduce:transition-none",
+    rail
+      ? "-translate-x-1 opacity-0"
+      : "translate-x-0 opacity-100 delay-[90ms]",
+  ].join(" ");
+}
+
+export function MainNav({
+  rail = false,
+  onNavigate,
+}: {
+  rail?: boolean;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
+  const label = labelClass(rail);
 
   return (
-    <nav aria-label="Primary">
-      <ul className="-mb-px flex gap-1 overflow-x-auto">
-        {links.map((link) => {
-          const active =
-            pathname === link.href || pathname.startsWith(`${link.href}/`);
-          return (
-            <li key={link.href} className="shrink-0">
-              <Link
-                href={link.href}
-                prefetch={
-                  link.href === "/wallet" || link.href === "/exchange"
-                    ? false
-                    : undefined
-                }
-                aria-current={active ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center border-b-2 px-3 text-sm whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink motion-reduce:transition-none ${
-                  active
-                    ? "border-brand-ink font-semibold text-ink"
-                    : "border-transparent font-medium text-ink-muted hover:border-rule hover:text-ink"
-                }`}
-              >
-                {link.label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+    <nav
+      aria-label="Primary"
+      className="no-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
+    >
+      {NAV_GROUPS.map((group) => (
+        <div key={group.label}>
+          <p
+            className={`px-3 pt-5 pb-1.5 text-[11px] font-medium tracking-wider text-ink-muted uppercase ${label}`}
+          >
+            {group.label}
+          </p>
+          <ul className="flex flex-col gap-0.5">
+            {group.links.map((link) => {
+              const active =
+                pathname === link.href || pathname.startsWith(`${link.href}/`);
+              const Icon = link.icon;
+              return (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    prefetch={
+                      link.href === "/wallet" || link.href === "/exchange"
+                        ? false
+                        : undefined
+                    }
+                    onClick={onNavigate}
+                    aria-current={active ? "page" : undefined}
+                    className={`${ITEM} ${active ? ITEM_ACTIVE : ITEM_IDLE}`}
+                  >
+                    <Icon className="size-[18px] shrink-0" />
+                    <span className={label}>{link.label}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </nav>
   );
 }

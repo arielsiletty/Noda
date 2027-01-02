@@ -11,7 +11,7 @@ import { BSC_TESTNET_ID, nodaTokenAbi } from "@/lib/contracts";
 export class TraceWrongChainError extends Error {
   constructor() {
     super(
-      "Switch to BNB Smart Chain Testnet, chain 97, before submitting a trace transaction.",
+      "Switch to BNB Smart Chain, chain 97, before submitting a trace transaction.",
     );
     this.name = "TraceWrongChainError";
   }
@@ -278,7 +278,7 @@ export function describeTraceError(error: unknown): string {
       return "The wallet rejected the trace transaction.";
     }
     if (message.includes("insufficient funds")) {
-      return "The wallet does not have enough testnet BNB for gas.";
+      return "The wallet does not have enough BNB for gas.";
     }
   }
   if (errorTexts(error).some((text) => text.includes("revert"))) {

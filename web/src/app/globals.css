@@ -1,28 +1,48 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono:
-    var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, monospace;
+    var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 @theme {
-  --color-canvas: #fafafa;
-  --color-surface: #ffffff;
-  --color-rule: #dddddd;
-  --color-ink: #16121f;
-  --color-ink-muted: #57515f;
-  --color-brand-ink: #3a1680;
-  --color-brand-deep: #0d041f;
-  --color-accent: #c6f27a;
-  --color-accent-soft: #eef8dc;
-  --color-status-clean: #1b7f4b;
-  --color-status-dirty: #b3261e;
-  --color-status-wait: #8a5a00;
+  --color-canvas: oklch(0.979 0.007 88.6);
+  --color-surface: oklch(1 0 0);
+  --color-surface-tint: oklch(0.966 0.012 91);
+  --color-rule: oklch(0.88 0.006 48.7);
+  --color-rule-strong: oklch(0.79 0.012 58);
+  --color-ink: oklch(0.216 0.006 56.043);
+  --color-ink-muted: oklch(0.553 0.013 58.071);
+  --color-brand-ink: oklch(0.54 0.11 82);
+  --color-brand-deep: oklch(0.28 0.038 84);
+  --color-brand-indigo: oklch(0.45 0.09 235);
+  --color-accent: oklch(0.892 0.177 96.8);
+  --color-accent-strong: oklch(0.845 0.172 96.8);
+  --color-accent-soft: oklch(0.945 0.036 87.8);
+  --color-highlight: oklch(0.751 0.13 79.8);
+  --color-highlight-soft: oklch(0.958 0.052 86);
+  --color-gold: oklch(0.751 0.13 79.8);
+  --color-gold-ink: oklch(0.52 0.13 79.8);
+  --color-secondary: oklch(0.671 0.109 225.3);
+  --color-secondary-ink: oklch(0.45 0.1 226);
+  --color-growth: oklch(0.751 0.13 145);
+  --color-growth-ink: oklch(0.52 0.13 145);
+  --color-status-clean: oklch(0.52 0.13 145);
+  --color-status-dirty: oklch(0.55 0.2 27.325);
+  --color-status-wait: oklch(0.58 0.13 78);
 
-  --radius-chip: 0.25rem;
-  --radius-control: 0.5rem;
-  --radius-card: 0.5rem;
+  --radius-chip: 999px;
+  --radius-control: 0.75rem;
+  --radius-card: 1rem;
+
+  --shadow-card:
+    0 1px 2px oklch(0.3 0.03 75 / 0.04),
+    0 14px 34px -24px oklch(0.3 0.04 75 / 0.18);
+  --shadow-raised:
+    0 24px 60px -20px oklch(0.26 0.04 75 / 0.28),
+    0 4px 12px oklch(0.26 0.04 75 / 0.08);
 
   --text-xs: 0.75rem;
   --text-xs--line-height: 1rem;
@@ -30,22 +50,90 @@
   --text-sm--line-height: 1.25rem;
   --text-base: 1rem;
   --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.75rem;
   --text-xl: 1.25rem;
   --text-xl--line-height: 1.75rem;
   --text-2xl: 1.75rem;
   --text-2xl--line-height: 2.125rem;
+  --text-3xl: 2rem;
+  --text-3xl--line-height: 2.35rem;
   --text-4xl: 2.5rem;
-  --text-4xl--line-height: 3rem;
+  --text-4xl--line-height: 1.08;
+  --text-5xl: 3.25rem;
+  --text-5xl--line-height: 1.05;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes liquid-shimmer {
+  from {
+    background-position: 160% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+
+@utility animate-liquid-shimmer {
+  animation: liquid-shimmer 3.2s ease-in-out infinite;
+}
+
+@keyframes flow-line {
+  0% {
+    left: -10%;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+
+@utility animate-flow-line {
+  animation: flow-line 3.2s linear infinite;
 }
 
 @layer base {
   html {
     color-scheme: light;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
   }
 
   body {
     background-color: var(--color-canvas);
     color: var(--color-ink);
+    background-image:
+      radial-gradient(
+        80rem 44rem at 8% -10%,
+        oklch(0.949 0.04 97 / 0.28),
+        transparent 60%
+      ),
+      radial-gradient(
+        64rem 38rem at 105% 0%,
+        oklch(0.938 0.03 86 / 0.25),
+        transparent 55%
+      ),
+      linear-gradient(180deg, oklch(0.988 0.008 95), oklch(0.994 0.004 92));
+    background-attachment: fixed;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-brand-deep);
   }
 
   a[href],
@@ -77,6 +165,9 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
     *,
     *::before,
     *::after {

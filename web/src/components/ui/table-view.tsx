@@ -34,7 +34,7 @@ export function TableView<T>({
                   <th
                     key={column.key}
                     scope="col"
-                    className="px-3 py-2 text-xs font-semibold text-ink-muted"
+                    className="px-3 py-3 text-[11px] font-medium tracking-wider text-ink-muted uppercase"
                   >
                     {column.header}
                   </th>
@@ -66,20 +66,23 @@ export function TableView<T>({
                 <th
                   key={column.key}
                   scope="col"
-                  className="px-3 py-2 text-xs font-semibold text-ink-muted"
+                  className="px-3 py-3 text-[11px] font-medium tracking-wider text-ink-muted uppercase"
                 >
                   {column.header}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-rule">
+          <tbody>
             {rows.map((row, index) => (
-              <tr key={getRowKey(row, index)} className="align-top">
+              <tr
+                key={getRowKey(row, index)}
+                className="border-b border-rule/70 align-top last:border-b-0"
+              >
                 {columns.map((column) => (
                   <td
                     key={column.key}
-                    className={`px-3 py-3 text-ink ${column.className ?? ""}`.trim()}
+                    className={`px-3 py-3.5 text-ink ${column.className ?? ""}`.trim()}
                   >
                     {column.render(row)}
                   </td>
@@ -93,11 +96,11 @@ export function TableView<T>({
       <div className="md:hidden">
         <ul className="divide-y divide-rule border-y border-rule">
           {rows.map((row, index) => (
-            <li key={getRowKey(row, index)} className="py-3">
-              <dl className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] gap-x-3 gap-y-1">
+            <li key={getRowKey(row, index)} className="px-1 py-4">
+              <dl className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] gap-x-3 gap-y-2">
                 {columns.map((column) => (
                   <div key={column.key} className="contents">
-                    <dt className="text-xs font-medium text-ink-muted">
+                    <dt className="pt-0.5 text-[11px] font-medium tracking-wider text-ink-muted uppercase">
                       {column.header}
                     </dt>
                     <dd className="min-w-0 text-sm break-words text-ink">

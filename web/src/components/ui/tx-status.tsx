@@ -96,13 +96,14 @@ export function TxStatus({
           let icon = null;
 
           if (isFailed) {
-            tone = "border-status-dirty bg-canvas text-status-dirty";
+            tone =
+              "border-status-dirty/25 bg-status-dirty/10 text-status-dirty";
             icon = <BlockedIcon className="h-3.5 w-3.5 shrink-0" />;
           } else if (isCurrent) {
-            tone = "border-brand-ink bg-canvas text-ink";
+            tone = "border-accent/50 bg-accent-soft text-brand-deep";
             icon = <ClockIcon className="h-3.5 w-3.5 shrink-0" />;
           } else if (isComplete) {
-            tone = "border-rule bg-canvas text-ink-muted";
+            tone = "border-rule bg-surface-tint text-ink-muted";
             icon = <CheckIcon className="h-3.5 w-3.5 shrink-0" />;
           }
 

@@ -54,12 +54,13 @@ type TraceSelection =
   | { caseKey: string; kind: "edge"; id: string }
   | null;
 
-const BRAND_INK = "#3a1680";
-const INK = "#16121f";
-const INK_MUTED = "#57515f";
-const RULE = "#dddddd";
+const BRAND_INK = "#8e6704";
+const ACCENT = "#fdda25";
+const INK = "#1c1917";
+const INK_MUTED = "#79716b";
+const RULE = "#dbd6d4";
 const SURFACE = "#ffffff";
-const CANVAS = "#fafafa";
+const CANVAS = "#ffffff";
 
 function personaFor(
   address: string | null | undefined,
@@ -233,7 +234,7 @@ function TraceGraphCanvas({
   );
 
   return (
-    <div className="overflow-x-auto rounded-card border border-rule bg-canvas p-2">
+    <div className="overflow-x-auto rounded-card border border-rule bg-surface p-2 shadow-card">
       <svg
         role="group"
         aria-label="Public transfer trace graph"
@@ -417,13 +418,13 @@ function TraceGraphCanvas({
                 cx={node.x}
                 cy={node.y}
                 r={28}
-                fill={node.onTrace ? BRAND_INK : SURFACE}
+                fill={node.onTrace ? ACCENT : SURFACE}
                 stroke={node.onTrace ? BRAND_INK : RULE}
-                strokeWidth={1}
+                strokeWidth={node.onTrace ? 2 : 1}
                 className="transition-colors duration-150 ease-out motion-reduce:transition-none"
               />
               {node.onTrace ? (
-                <circle cx={node.x} cy={node.y} r={4} fill={CANVAS} />
+                <circle cx={node.x} cy={node.y} r={4} fill={BRAND_INK} />
               ) : null}
               <text
                 x={node.x}
@@ -897,7 +898,7 @@ function TraceMapContent({
       />
 
       {casesQuery.isPending ? (
-        <div className="rounded-card border border-rule bg-canvas p-6">
+        <div className="rounded-card border border-rule bg-surface p-6 shadow-card">
           <Spinner label="Reading council cases" />
         </div>
       ) : casesQuery.isError ? (
@@ -953,7 +954,7 @@ function TraceMapContent({
           </div>
 
           {graphQuery.isPending ? (
-            <div className="rounded-card border border-rule bg-canvas p-6">
+            <div className="rounded-card border border-rule bg-surface p-6 shadow-card">
               <Spinner label="Reading public transfers" />
             </div>
           ) : graphQuery.isError ? (
@@ -996,7 +997,7 @@ function TraceMapContent({
                     ) : null}
                   </div>
                 </div>
-                <p className="rounded-card border border-rule bg-canvas px-4 py-3 text-sm font-medium text-ink">
+                <p className="rounded-card border border-brand-ink/20 bg-surface-tint px-4 py-3 text-sm font-medium text-ink">
                   {formatTraceBanner(graph)}
                 </p>
               </div>

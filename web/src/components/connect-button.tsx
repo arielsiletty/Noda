@@ -82,7 +82,7 @@ export function ConnectButton({
             }}
             disabled={isSwitching}
           >
-            {isSwitching ? "Switching..." : "Switch to BNB Smart Chain Testnet"}
+            {isSwitching ? "Switching..." : "Switch to BNB Smart Chain"}
           </Button>
         ) : null}
         <Button
@@ -103,7 +103,7 @@ export function ConnectButton({
             </Button>
           }
         >
-          Switch to BNB Smart Chain Testnet, chain 97, in your wallet.
+          Switch to BNB Smart Chain, chain 97, in your wallet.
         </ErrorNotice>
       ) : null}
     </div>

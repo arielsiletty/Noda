@@ -471,7 +471,7 @@ export function WalletUnwrapCard({
   return (
     <section
       aria-labelledby="unwrap-heading"
-      className="flex flex-col gap-5 rounded-card border border-rule bg-canvas p-6 sm:p-8"
+      className="flex flex-col gap-5 rounded-card border border-rule bg-surface p-6 shadow-card sm:p-8"
     >
       <div className="flex flex-col gap-1">
         <h2 id="unwrap-heading" className="text-base font-semibold text-ink">

@@ -154,15 +154,15 @@ export function WalletFaucetCard({
   return (
     <section
       aria-labelledby="faucet-heading"
-      className="flex flex-col gap-4 rounded-card border border-rule bg-canvas p-6 sm:p-8"
+      className="flex flex-col gap-4 rounded-card border border-rule bg-surface p-6 shadow-card sm:p-8"
     >
       <div className="flex flex-col gap-1">
         <h2 id="faucet-heading" className="text-base font-semibold text-ink">
-          Test USDC faucet
+          USDC faucet
         </h2>
         <p className="max-w-md text-sm text-ink-muted">
-          Add 1,000 test USDC to this wallet before wrapping. Testnet only. No
-          real value.
+          Add 1,000 USDC to this wallet before wrapping. Demo only. No real
+          value.
         </p>
       </div>
 
@@ -191,7 +191,7 @@ export function WalletFaucetCard({
             ? state.step === "wallet"
               ? "Confirm in wallet"
               : "Minting..."
-            : "Get test USDC"}
+            : "Get USDC"}
         </Button>
 
         {state.status === "pending" ? (
@@ -392,7 +392,7 @@ export function WalletWrapCard({
   return (
     <section
       aria-labelledby="wrap-heading"
-      className="flex flex-col gap-4 rounded-card border border-rule bg-canvas p-6 sm:p-8"
+      className="flex flex-col gap-4 rounded-card border border-rule bg-surface p-6 shadow-card sm:p-8"
     >
       <div className="flex flex-col gap-1">
         <h2 id="wrap-heading" className="text-base font-semibold text-ink">

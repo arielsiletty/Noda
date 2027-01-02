@@ -66,7 +66,9 @@ function CandidateTransferOption({
     <li>
       <label
         className={`flex cursor-pointer items-start gap-3 rounded-card border px-3 py-3 transition-colors duration-150 motion-reduce:transition-none ${
-          selected ? "border-brand-ink bg-surface" : "border-rule bg-canvas"
+          selected
+            ? "border-brand-ink bg-accent-soft"
+            : "border-rule bg-surface-tint"
         } ${disabled ? "cursor-not-allowed opacity-60" : ""}`}
       >
         <input
@@ -76,7 +78,7 @@ function CandidateTransferOption({
           checked={selected}
           disabled={disabled}
           onChange={onSelect}
-          className="mt-1 h-4 w-4 shrink-0 accent-[#3a1680]"
+          className="mt-1 h-4 w-4 shrink-0 accent-[#8e6704]"
         />
         <span className="flex min-w-0 flex-1 flex-col gap-2">
           <span className="text-sm font-semibold text-ink tabular-nums">
@@ -176,7 +178,7 @@ export function TraceKeeperPanel({
     !isConnected || !account
       ? "Connect a wallet to trace. Any connected account can be the keeper; no council membership is required."
       : chainId !== BSC_TESTNET_ID
-        ? "Switch to BNB Smart Chain Testnet, chain 97, to submit a trace transaction."
+        ? "Switch to BNB Smart Chain, chain 97, to submit a trace transaction."
         : null;
 
   async function refreshQuietly() {
@@ -240,7 +242,7 @@ export function TraceKeeperPanel({
   return (
     <section
       aria-labelledby="trace-next-heading"
-      className="flex flex-col gap-4 rounded-card border border-rule bg-canvas p-4 sm:p-6"
+      className="flex flex-col gap-4 rounded-card border border-rule bg-surface p-4 shadow-card sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">

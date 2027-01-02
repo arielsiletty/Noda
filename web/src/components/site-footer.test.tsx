@@ -12,15 +12,13 @@ const ADDRESSES = {
 afterEach(cleanup);
 
 describe("SiteFooter", () => {
-  it("shows the network indicator and testnet disclaimer", () => {
+  it("shows the network indicator and demo disclaimer", () => {
     render(<SiteFooter addresses={ADDRESSES} />);
 
-    expect(
-      screen.getByText("Network: BNB Smart Chain Testnet (97)"),
-    ).toBeTruthy();
+    expect(screen.getByText("Network: BNB Smart Chain (97)")).toBeTruthy();
     expect(
       screen.getByText(
-        "Noda Ikut is a testnet prototype. No real value is involved.",
+        "Noda Ikut is a demonstration build. No real value is involved.",
       ),
     ).toBeTruthy();
   });

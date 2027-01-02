@@ -4,11 +4,11 @@ import { BlockedIcon, CheckIcon, ClockIcon, InfoIcon } from "./icons";
 export type StatusTone = "clean" | "dirty" | "wait" | "neutral" | "brand";
 
 const toneClasses: Record<StatusTone, string> = {
-  clean: "border-status-clean/40 text-status-clean",
-  dirty: "border-status-dirty/40 text-status-dirty",
-  wait: "border-status-wait/40 text-status-wait",
-  neutral: "border-rule text-ink-muted",
-  brand: "border-brand-ink/40 text-brand-ink",
+  clean: "border-status-clean/20 bg-status-clean/10 text-status-clean",
+  dirty: "border-status-dirty/20 bg-status-dirty/10 text-status-dirty",
+  wait: "border-status-wait/25 bg-status-wait/10 text-status-wait",
+  neutral: "border-rule bg-surface-tint text-ink-muted",
+  brand: "border-accent/50 bg-accent-soft text-brand-ink",
 };
 
 function ToneIcon({ tone }: { tone: StatusTone }) {
@@ -30,7 +30,7 @@ export function StatusPill({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-chip border bg-canvas px-2 py-1 text-xs font-medium ${toneClasses[tone]} ${className}`.trim()}
+      className={`inline-flex items-center gap-1.5 rounded-chip border px-2.5 py-1 text-xs font-medium whitespace-nowrap ${toneClasses[tone]} ${className}`.trim()}
     >
       <ToneIcon tone={tone} />
       <span>{children}</span>

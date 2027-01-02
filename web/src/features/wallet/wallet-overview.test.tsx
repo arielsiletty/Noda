@@ -535,7 +535,7 @@ describe("WalletOverview", () => {
 
     expect(screen.getByText("Wrong network")).toBeTruthy();
     fireEvent.click(
-      screen.getByRole("button", { name: "Switch to BNB Smart Chain Testnet" }),
+      screen.getByRole("button", { name: "Switch to BNB Smart Chain" }),
     );
     expect(walletState.switchChain).toHaveBeenCalledWith({ chainId: 97 });
   });
@@ -835,7 +835,7 @@ describe("WalletOverview", () => {
     expect(await screen.findByText("Reveal balance")).toBeTruthy();
   });
 
-  it("mints 1,000 test USDC, disables while pending, and refreshes the public balance", async () => {
+  it("mints 1,000 USDC, disables while pending, and refreshes the public balance", async () => {
     connect();
     const writeDeferred = deferred<typeof HASH_MINT>();
     const receiptDeferred = deferred<{ status: "success" }>();
@@ -845,11 +845,9 @@ describe("WalletOverview", () => {
     );
     renderWallet();
 
-    expect(
-      await screen.findByText(/Testnet only\. No real value\./),
-    ).toBeTruthy();
+    expect(await screen.findByText(/Demo only\. No real value\./)).toBeTruthy();
     const mintButton = screen.getByRole("button", {
-      name: "Get test USDC",
+      name: "Get USDC",
     });
     fireEvent.click(mintButton);
 
@@ -901,16 +899,14 @@ describe("WalletOverview", () => {
       .mockResolvedValueOnce(HASH_MINT);
     renderWallet();
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Get test USDC" }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "Get USDC" }));
     expect(await screen.findByText("Mint failed")).toBeTruthy();
     expect(
       screen.getByText("The wallet rejected the transaction."),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Get test USDC" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Get USDC" })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Get test USDC" }));
+    fireEvent.click(screen.getByRole("button", { name: "Get USDC" }));
     expect(await screen.findByText("1,000 USDC added")).toBeTruthy();
     expect(walletState.writeContract).toHaveBeenCalledTimes(2);
   });
@@ -923,9 +919,7 @@ describe("WalletOverview", () => {
     }));
     renderWallet();
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Get test USDC" }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "Get USDC" }));
     expect(await screen.findByText("Mint failed")).toBeTruthy();
     expect(
       screen.getByText(

@@ -806,7 +806,7 @@ describe("TraceMap", () => {
     ).toBe(true);
     expect(
       within(wrongChainPanel).getByText(
-        "Switch to BNB Smart Chain Testnet, chain 97, to submit a trace transaction.",
+        "Switch to BNB Smart Chain, chain 97, to submit a trace transaction.",
       ),
     ).toBeTruthy();
   });

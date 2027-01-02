@@ -47,7 +47,7 @@ export function WalletCleanReminder() {
   return (
     <aside
       aria-label="Before you send"
-      className="flex flex-col gap-2 rounded-card border border-rule bg-canvas p-4"
+      className="flex flex-col gap-2 rounded-card border border-rule bg-surface p-4 shadow-card"
     >
       <p className="text-sm font-semibold text-ink">Before you send</p>
       <p className="text-sm text-ink-muted">
@@ -253,7 +253,7 @@ export function WalletSendCard({
   return (
     <section
       aria-labelledby="send-heading"
-      className="flex flex-col gap-5 rounded-card border border-rule bg-canvas p-6 sm:p-8"
+      className="flex flex-col gap-5 rounded-card border border-rule bg-surface p-6 shadow-card sm:p-8"
     >
       <div className="flex flex-col gap-1">
         <h2 id="send-heading" className="text-base font-semibold text-ink">
@@ -305,7 +305,7 @@ export function WalletSendCard({
         {balanceWarning ? (
           <div
             role="status"
-            className="flex flex-col gap-2 rounded-control border border-status-wait/40 bg-canvas p-3"
+            className="flex flex-col gap-2 rounded-control border border-status-wait/25 bg-status-wait/10 p-3"
           >
             <div>
               <StatusPill tone="wait">Check amount</StatusPill>
@@ -401,7 +401,7 @@ export function WalletIncomingTransfers({
   return (
     <section
       aria-labelledby="incoming-heading"
-      className="flex flex-col gap-4 rounded-card border border-rule bg-canvas p-6 sm:p-8"
+      className="flex flex-col gap-4 rounded-card border border-rule bg-surface p-6 shadow-card sm:p-8"
     >
       <div className="flex flex-col gap-1">
         <h2 id="incoming-heading" className="text-base font-semibold text-ink">

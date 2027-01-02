@@ -132,7 +132,7 @@ export function PersonaSwitcher() {
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="inline-flex min-h-11 items-center gap-2 rounded-control border border-rule bg-canvas px-3 text-sm font-semibold text-ink transition-colors duration-150 hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink motion-reduce:transition-none"
+        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-rule bg-surface px-3 text-sm font-medium text-ink transition-colors duration-150 hover:bg-surface-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink motion-reduce:transition-none"
       >
         {persona ? (
           <PersonaMark persona={persona} className="h-4 w-4 shrink-0" />
@@ -156,7 +156,7 @@ export function PersonaSwitcher() {
         onClose={() => {
           if (open) closeDialog();
         }}
-        className="m-auto w-[min(40rem,calc(100vw-2rem))] rounded-card border border-rule bg-surface p-0 text-ink shadow-[0_12px_32px_rgba(13,4,31,0.14)] backdrop:bg-brand-deep/50"
+        className="m-auto w-[min(40rem,calc(100vw-2rem))] rounded-card border border-rule bg-surface p-0 text-ink shadow-raised backdrop:bg-ink/30 backdrop:backdrop-blur-sm"
       >
         <div className="flex max-h-[min(48rem,calc(100vh-2rem))] flex-col gap-4 overflow-y-auto p-5 sm:p-6">
           <div className="flex items-start justify-between gap-4">
@@ -165,15 +165,15 @@ export function PersonaSwitcher() {
                 Demo personas
               </h2>
               <p id={descriptionId} className="text-sm text-ink-muted">
-                Assign testnet accounts to the four demo roles. Personas follow
-                the active wallet account.
+                Assign accounts to the four demo roles. Personas follow the
+                active wallet account.
               </p>
             </div>
             <button
               type="button"
               onClick={closeDialog}
               aria-label="Close demo personas"
-              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control border border-rule bg-canvas text-ink transition-colors duration-150 hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink motion-reduce:transition-none"
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control border border-rule bg-surface text-ink-muted transition-colors duration-150 hover:bg-surface-tint hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink motion-reduce:transition-none"
             >
               <CloseIcon className="h-4 w-4" />
             </button>
@@ -187,16 +187,16 @@ export function PersonaSwitcher() {
           </div>
 
           {!demoEnabled ? (
-            <div className="flex items-start gap-2 rounded-card border border-rule bg-canvas p-3 text-sm text-ink">
+            <div className="flex items-start gap-2 rounded-card border border-rule bg-surface p-3 text-sm text-ink shadow-card">
               <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
               <p>
-                Demo personas work on BNB Smart Chain Testnet (chain 97) or
-                localhost (chain 31337). Switch networks in your wallet to
-                assign accounts.
+                Demo personas work on BNB Smart Chain (chain 97) or localhost
+                (chain 31337). Switch networks in your wallet to assign
+                accounts.
               </p>
             </div>
           ) : !address ? (
-            <div className="flex items-start gap-2 rounded-card border border-rule bg-canvas p-3 text-sm text-ink">
+            <div className="flex items-start gap-2 rounded-card border border-rule bg-surface p-3 text-sm text-ink shadow-card">
               <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
               <p>
                 Connect a wallet on chain 97, then assign the current account to
@@ -308,7 +308,7 @@ export function PersonaSwitcher() {
                   </div>
 
                   {showSwitchPrompt ? (
-                    <div className="flex flex-col gap-2 rounded-card border border-rule bg-canvas p-3 text-sm text-ink">
+                    <div className="flex flex-col gap-2 rounded-card border border-rule bg-surface p-3 text-sm text-ink shadow-card">
                       <p>
                         This persona is assigned to{" "}
                         <span className="font-mono">

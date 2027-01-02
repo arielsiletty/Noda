@@ -156,7 +156,7 @@ describe("screenTransfer", () => {
 describe("describeScreeningError", () => {
   it("maps contract, wallet, and fallback errors to readable copy", () => {
     expect(describeScreeningError(new ScreeningWrongChainError())).toBe(
-      "Switch to BNB Smart Chain Testnet, chain 97, before screening a deposit.",
+      "Switch to BNB Smart Chain, chain 97, before screening a deposit.",
     );
     expect(
       describeScreeningError(new ScreeningTransactionRevertedError()),
@@ -180,7 +180,7 @@ describe("describeScreeningError", () => {
     );
     expect(
       describeScreeningError(new Error("insufficient funds for gas")),
-    ).toBe("The wallet does not have enough testnet BNB for gas.");
+    ).toBe("The wallet does not have enough BNB for gas.");
     expect(
       describeScreeningError(
         new Error("execution reverted with reason string 'paused'"),

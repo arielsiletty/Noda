@@ -98,7 +98,7 @@ function HashBadge({
         type="button"
         onClick={() => void copy(value)}
         aria-label={`Copy ${label} ${short}`}
-        className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-control border border-rule bg-canvas px-2 text-xs font-semibold text-ink transition-colors duration-150 hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink motion-reduce:transition-none"
+        className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-control border border-rule bg-surface px-2 text-xs font-semibold text-ink-muted transition-colors duration-150 hover:bg-surface-tint hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink motion-reduce:transition-none"
       >
         <CopyIcon className="h-3.5 w-3.5" />
         <span aria-live="polite">
@@ -191,7 +191,7 @@ function StatsStrip({
     return (
       <section
         aria-label="Public chain stats"
-        className="border-y border-rule py-6"
+        className="rounded-card border border-rule bg-surface px-6 py-8 shadow-card"
       >
         <Spinner label="Reading public stats" />
       </section>
@@ -250,14 +250,14 @@ function StatsStrip({
     },
     {
       label: "Chain",
-      value: `BNB Smart Chain Testnet, chain ${BSC_TESTNET_ID}`,
+      value: `BNB Smart Chain, chain ${BSC_TESTNET_ID}`,
       className: "sm:col-span-2 xl:col-span-4",
     },
   ];
 
   return (
     <section aria-label="Public chain stats">
-      <dl className="grid grid-cols-1 border-t border-l border-rule sm:grid-cols-2 xl:grid-cols-12">
+      <dl className="grid grid-cols-1 overflow-hidden rounded-card border border-rule bg-surface shadow-card sm:grid-cols-2 xl:grid-cols-12">
         {items.map((item) => (
           <div
             key={item.label}
@@ -279,7 +279,7 @@ function TransferDetail({ transfer }: { transfer: ExplorerTransfer }) {
   return (
     <section
       aria-label={`Transfer #${id} details`}
-      className="border-y border-rule bg-surface"
+      className="overflow-hidden rounded-card border border-rule bg-surface shadow-card"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 p-4">
         <div className="flex flex-col gap-1">
@@ -1257,7 +1257,7 @@ export function ExplorerView({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <ScreenHeader
           title="Public View"
-          description="Public transfer links, cases, unwraps, and encrypted handles read from BNB Smart Chain testnet. No wallet connection, balances, or private status."
+          description="Public transfer links, cases, unwraps, and encrypted handles read from BNB Smart Chain. No wallet connection, balances, or private status."
         />
         {tokenConfigured ? (
           <Button

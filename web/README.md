@@ -22,6 +22,8 @@ Versions are pinned to the combination selected in the Task 01 compatibility spi
 | `@tanstack/react-query`                   | `5.108.8`          |
 | `@zama-fhe/sdk`                           | `3.10.0`           |
 | `@zama-fhe/react-sdk`                     | `3.10.0`           |
+| `geist`                                   | `1.10.0`           |
+| `lucide-react`                            | `0.468.0`          |
 | `eslint`, `eslint-config-next`            | `9.39.5`, `16.5.3` |
 | `prettier`, `prettier-plugin-tailwindcss` | `3.10.3`, `0.8.1`  |
 | `vitest`, `jsdom`                         | `5.1.2`, `31.3.0`  |
@@ -71,13 +73,14 @@ Every `NEXT_PUBLIC_` value is embedded in the browser bundle. Do not place priva
 
 `next.config.ts` ships COOP and COEP headers for multi-threaded Zama WASM and the other security headers listed below. Verify them on the production URL. If a wallet flow breaks under cross-origin isolation, remove only COOP and COEP and keep the remaining headers.
 
-The footer shows `Network: BNB Smart Chain Testnet (97)` and links configured `USDCMock`, `NodaToken`, and `Council` addresses to BscScan. Zero or invalid addresses are omitted from the footer while the contracts-not-configured banner explains what is missing.
+The footer shows `Network: BNB Smart Chain (97)` and links configured `USDCMock`, `NodaToken`, and `Council` addresses to BscScan. Zero or invalid addresses are omitted from the footer while the contracts-not-configured banner explains what is missing.
 
 ## Folder structure
 
 ```text
 web/
-  public/logo.png        # unchanged copy of assets/logo.png
+  public/nodanoda.png    # unchanged copy of assets/nodanoda.png
+  public/logos/          # original BNB Chain, Zama, USDC, OpenZeppelin, MetaMask marks
   src/
     app/                 # routes and root layout (Server Components by default)
       wallet/            # /wallet
@@ -101,7 +104,7 @@ web/
     providers/           # client-only wagmi, React Query, decryption cache reset, and route-scoped Zama providers
 ```
 
-`/wallet` renders the T8.1 wallet overview and explicit balance reveal plus the T8.2 test USDC faucet and approve-and-wrap flow, the T8.3 confidential transfer flow, the T8.4 delayed unwrap flow, the T8.5 return-dirty flow, and the T8.6 prove-clean flow. `/council` renders the T9.1 proposal and approval dashboard plus the T9.2 public transfer feed, one-click open-case action, and case summary. `/trace` renders the T9.3 public trace map graph, the T9.4 keeper action, and the list view. `/exchange` renders the T10.1 incoming deposit list with address resolution, dust threshold, and screening selection, the T10.2 screening lamp with `screenTransfer`, encrypted-result decryption, audit badges, and staleness re-screen, and the T10.3 clean proof inbox with explicit verifier-only boolean decryption and freshness guidance. `/explorer` renders the T10.4 public view with public stats, Transfers/Cases/Unwraps/Tokens ledgers, encrypted handle badges, and no wallet, decryption, or `@zama-fhe/*` dependency.
+`/wallet` renders the T8.1 wallet overview and explicit balance reveal plus the T8.2 USDC faucet and approve-and-wrap flow, the T8.3 confidential transfer flow, the T8.4 delayed unwrap flow, the T8.5 return-dirty flow, and the T8.6 prove-clean flow. `/council` renders the T9.1 proposal and approval dashboard plus the T9.2 public transfer feed, one-click open-case action, and case summary. `/trace` renders the T9.3 public trace map graph, the T9.4 keeper action, and the list view. `/exchange` renders the T10.1 incoming deposit list with address resolution, dust threshold, and screening selection, the T10.2 screening lamp with `screenTransfer`, encrypted-result decryption, audit badges, and staleness re-screen, and the T10.3 clean proof inbox with explicit verifier-only boolean decryption and freshness guidance. `/explorer` renders the T10.4 public view with public stats, Transfers/Cases/Unwraps/Tokens ledgers, encrypted handle badges, and no wallet, decryption, or `@zama-fhe/*` dependency.
 
 ## Providers and wallet connection
 
@@ -109,7 +112,7 @@ web/
 
 `src/providers/decryption-state-reset.tsx` sits inside the root query and persona providers. It watches the connected chain, account, and configured token, council, and USDCMock addresses, and removes all cached `["zama.decryption"]` queries whenever that scope changes. Wallet reveal state also resets on hide, account, chain, token, or handle changes, while exchange screening and proof results live in an in-memory workspace keyed by chain, token, active exchange address, and connected address.
 
-`src/components/connect-button.tsx` handles connect, disconnect, wrong-network detection, and switching to BNB Smart Chain Testnet (chain 97), using the shared `AddressBadge`, `Button`, `ErrorNotice`, and `StatusPill` components. The root layout mounts the application shell with the network pill, wallet control, five-route navigation, and the `PersonaSwitcher` in the `data-slot="persona-switcher"` slot. The Zama provider initialization does not request an `eth_requestAccounts` prompt on page load.
+`src/components/connect-button.tsx` handles connect, disconnect, wrong-network detection, and switching to BNB Smart Chain (chain 97), using the shared `AddressBadge`, `Button`, `ErrorNotice`, and `StatusPill` components. The root layout mounts the application shell with the network pill, wallet control, five-route navigation, and the `PersonaSwitcher` in the `data-slot="persona-switcher"` slot. The Zama provider initialization does not request an `eth_requestAccounts` prompt on page load.
 
 ## Privacy guardrails
 
@@ -125,7 +128,7 @@ Empty states cover a disconnected wallet, wrong network with a switch CTA, missi
 
 `src/features/wallet/wallet-actions.tsx` renders two ruled cards below the confidential balance card:
 
-- **Test USDC faucet** shows the public USDCMock balance and a `Get test USDC` button that calls `mint(user, 1_000 * 10^6)` with pending, success, and error states. The button stays disabled while the transaction is in flight, and the card carries the note `Testnet only. No real value.`
+- **USDC faucet** shows the public USDCMock balance and a `Get USDC` button that calls `mint(user, 1_000 * 10^6)` with pending, success, and error states. The button stays disabled while the transaction is in flight, and the card carries the note `Demo only. No real value.`
 - **Wrap USDC** takes a decimal USDC amount (validated locally for empty, zero, negative, malformed, more-than-6-decimal, and over-balance input), computes the expected nUSDC from the on-chain `rate()`, and shows the two steps with visible status pills. When `allowance(user, token) < amount`, step 1 sends `approve(token, exactAmount)` on USDCMock; step 2 sends `wrap(user, amount)` on NodaToken. If the allowance already covers the amount, approval is skipped. `Wrap max` fills the full public balance.
 
 Both actions go through `wallet-transactions.ts`, which asserts chain 97 before every write, uses wagmi `writeContract` and `waitForTransactionReceipt`, and refreshes the overview after completion. Wrapped balances are not decrypted on the wallet's behalf: after a successful wrap the screen replaces the stale handle, clears any revealed value, and tells the user to select `Reveal balance` for the new total. Allowance is read in `wallet-data.ts` alongside the public balance.
@@ -149,7 +152,7 @@ The receipt parser maps `ERC7984InvalidReceiver` errors to a friendly recipient 
 - **Finalize unwrap** is disabled before the unlock time and while a request is held. When unlocked, it public-decrypts the request id with `useDecryptPublicValues`, then sends `finalizeUnwrap(id, cleartext, proof)` with chain 97 assertions. On success the row is removed, the overview refreshes so the public USDC balance updates, and a status line reports the burned clean amount and released USDC (including the zero-burn case). Held requests show a clear message and `Retry status`.
 - Errors map exact contract reverts: `UnwrapHeld`, `UnwrapNotYetFinalizable`, `UnwrapNotFound`, and `InvalidUnwrapRequest` each explain the next step, and relayer decryption failures show a retryable message. No private state is persisted; only the loaded request list lives in component state, and account, chain, or token changes remount the card.
 
-The pending request list uses the same flat paper-ledger card layout as the rest of `/wallet`; the waiting status pill uses a comma instead of an em dash, matching the repository copy rule.
+The pending request list uses the same warm rounded card layout as the rest of `/wallet`; the waiting status pill uses a comma instead of an em dash, matching the repository copy rule.
 
 ## Return dirty to quarantine
 
@@ -193,7 +196,7 @@ The pending request list uses the same flat paper-ledger card layout as the rest
 
 - `trace-data.ts`: `readTraceCases` scans `CaseOpened` and `CaseCleared` events in 5,000-block chunks from `deploymentStartBlock` (bounded 10,000-block lookback when unset) and enriches each id with `getCase`. `readTraceCaseGraph` reads `getCase`, public `getTransfer` fields (`from`, `to`, `prevOut` only; handles are discarded immediately), chunked `Logged` events, case-filtered `Traced` events, and `cursor(caseId, addr)` for the origin recipient and traced endpoints. It keeps the origin transfer, traced transfers, and transfers from on-trace addresses. Queries use React Query with `staleTime: 15_000`.
 - `trace-graph.ts`: pure `buildTraceGraph(transfers, caseInfo, cursors)` deduplicates and sorts transfers by id, maps public cursors to on-trace nodes, folds the configured quarantine address into a labelled `Quarantine` node, and lays nodes out deterministically left-to-right by layer with fixed coordinates. Edges carry origin/traced/untraced status, `prevOut`, block, transaction hash, and the `Traced out: tx #id` marker. `formatTraceBanner` produces `Case #n on transfer #m - active, N traced transfers, opened at transfer #k` or `Case cleared (before trace)`.
-- UI: the case selector lists public cases and updates `?case=` on change. The custom layered SVG canvas has keyboard-focusable nodes and edges, brand ink `#3a1680` on-trace nodes and active edges, faded dashed untraced edges, persona labels when demo mode assigns them, and short addresses. Clicking a node opens a compact side panel on desktop or a bottom sheet on mobile with address, persona, public status, cursor, and outgoing transfer ids. Clicking an edge opens public transfer metadata only. Escape closes the panel.
+- UI: the case selector lists public cases and updates `?case=` on change. The custom layered SVG canvas has keyboard-focusable nodes and edges, yellow `#fdda25` on-trace nodes with amber `#8e6704` outlines and active edges, faded dashed untraced edges, persona labels when demo mode assigns them, and short addresses. Clicking a node opens a compact side panel on desktop or a bottom sheet on mobile with address, persona, public status, cursor, and outgoing transfer ids. Clicking an edge opens public transfer metadata only. Escape closes the panel.
 - The legend states `Amounts are encrypted and never shown here. This map only shows public transfer links and which links have been processed by a keeper.` A keyboard-accessible `Graph` / `List view` tab toggle presents the same edges in a ruled table. Loading, RPC error with retry, no-cases, missing-case, empty-graph, and contracts-not-configured states are included.
 - Privacy: `/trace` imports no `@zama-fhe/*` module, reads no balances or dirty values, and never renders amounts or private status.
 
@@ -203,7 +206,7 @@ The pending request list uses the same flat paper-ledger card layout as the rest
 
 - `trace-candidates.ts`: pure `validateTraceTransfer` mirrors the contract `_validateTrace` order (active case, known transfer, sender cursor, ordering, skip, `openedAtTx`). `findTraceCandidates` returns every eligible transfer sorted by id, including parallel branches. `countTraceProgress` reports reachable candidate transfers and traced count, and `describeTraceEmptyState` returns a plain reason plus suggested next action for inactive cases, no pre-open outgoing transfer, all candidates traced, or an exhausted branch.
 - `trace-transactions.ts`: `traceTransfer` asserts chain 97, runs `simulateContract` before the wallet prompt, writes `NodaToken.trace(caseId, txId)` through wagmi, waits for the receipt, and parses `Traced(caseId, txId)`. `describeTraceError` maps `CaseNotActive`, `TransferAfterCaseOpen`, `TransferSkipped`, `TraceOutOfOrder`, `AddressNotOnTrace`, `UnknownTransfer`, wallet rejection, insufficient gas funds, and generic revert reasons to English with refresh guidance.
-- UI: the panel sits under the case banner and shows the exact keeper explanation, `N traced of M candidate transfers` progress, eligible transfers with id, from, to, and `prevOut` plus demo persona labels, radio selection when multiple alternatives exist, and one lime `Trace next` primary button. Disconnected and wrong-chain wallets get a calm disabled state with a reason. The action shows four-state `TxStatus`, confirms `Traced(caseId, txId)`, and invalidates the trace case and graph queries on both success and failure so candidates refresh after a race. Any connected account can trace; no council permission or Zama encryption/decryption is used, and no balance, amount, handle, or private status is requested or shown.
+- UI: the panel sits under the case banner and shows the exact keeper explanation, `N traced of M candidate transfers` progress, eligible transfers with id, from, to, and `prevOut` plus demo persona labels, radio selection when multiple alternatives exist, and one yellow `Trace next` primary button. Disconnected and wrong-chain wallets get a calm disabled state with a reason. The action shows four-state `TxStatus`, confirms `Traced(caseId, txId)`, and invalidates the trace case and graph queries on both success and failure so candidates refresh after a race. Any connected account can trace; no council permission or Zama encryption/decryption is used, and no balance, amount, handle, or private status is requested or shown.
 
 ## Exchange deposit list
 
@@ -241,15 +244,15 @@ The pending request list uses the same flat paper-ledger card layout as the rest
 - Cases: `CaseOpened`/`CaseCleared`/`Traced`/`Applied` are summarized per case with id, origin transfer link, opened-at transfer id, active/cleared and traced status, traced transfer ids, and applied account/via-transfer entries. No amounts are read or shown.
 - Unwraps: `UnwrapRequested` and `UnwrapFinalized` are merged by request id with receiver, request/finalize times, and Pending, Held by council, or Finalized status. `UnwrapFinalized` publishes `cleartextAmount` on-chain; only that finalized amount is rendered, labeled `Public after finalization` with the derived underlying payout from `rate()`. The `encryptedAmount` and pre-finalize amount handles are ignored, and pending/held rows show `Hidden until finalized`.
 - Tokens: token and underlying metadata rows show name, symbol, decimals, address, and BscScan links, followed by the public wrap rate and links for configured protocol contracts.
-- Copy: encrypted handles are labeled `Encrypted handle: value not public` using a colon to follow the no-em-dash UI rule. The shell footer carries the exact disclaimer `Noda Ikut is a testnet prototype. No real value is involved.`
+- Copy: encrypted handles are labeled `Encrypted handle: value not public` using a colon to follow the no-em-dash UI rule. The shell footer carries the exact disclaimer `Noda Ikut is a demonstration build. No real value is involved.`
 
 ## Design system
 
-`src/app/globals.css` defines the paper-ledger theme tokens with Tailwind CSS 4: `#fafafa` canvas, `#ffffff` surface, `#dddddd` rule, ink and muted text, brand ink, lime accent, and semantic clean/dirty/wait status colors, plus the 12/14/16/20/28/40 type scale and 8px/4px radii. `src/app/layout.tsx` loads Public Sans for UI and IBM Plex Mono for addresses, handles, and hashes through `next/font/google`.
+`src/app/globals.css` defines the warm consumer-fintech theme tokens with Tailwind CSS 4: `#faf8f3` warm ivory canvas with a soft wash, `#ffffff` surface, `#dbd6d4` warm rule, ink and muted text, amber brand ink, yellow accent, sky-blue and gold supporting accents, and semantic clean/dirty/wait status colors, plus the 12/14/16/20/28/32/40/52 type scale, 12px control radius, 16px card radius, full pill chips, and shared warm card shadows. `src/app/layout.tsx` loads Geist for UI and Geist Mono for addresses, handles, and hashes through the `geist` package.
 
-Shared components live in `src/components/ui/`: `Button`, `Card`, `Input`, `AddressBadge`, `HandleBadge`, `StatusPill`, `TxStatus`, `EmptyState`, `Spinner`, `ErrorNotice`, `ConfirmDialog`, `Tabs`, `TableView`, `QuorumMeter`, `Lamp`, `EncryptedValue`, and `TracePanel`. The design rules and delivery gate live in `docs/design/web-ui.md`.
+Shared components live in `src/components/ui/`: `Button`, `Card`, `Input`, `AddressBadge`, `HandleBadge`, `StatusPill`, `TxStatus`, `EmptyState`, `Spinner`, `ErrorNotice`, `ConfirmDialog`, `Tabs`, `TableView`, `QuorumMeter`, `Lamp`, `EncryptedValue`, and `TracePanel`. Brand, stack, and landing helpers live in `src/components/brand/` (`LogoMark`, `LogoWordmark`, `FloatingDeco`, `StackLogo`) and `src/components/landing-footer.tsx`. Official ecosystem marks for BNB Chain, Zama, USDC, OpenZeppelin, and MetaMask live in `public/logos/` and render on light circular tiles in the landing stack section, landing footer, and app footer. The design rules and delivery gate live in `docs/design/web-ui.md`.
 
-`src/components/app-shell.tsx` and `src/components/main-nav.tsx` provide the top bar, skip link, active-route navigation for `/wallet`, `/council`, `/trace`, `/exchange`, and `/explorer`, and the application frame. `src/components/site-footer.tsx` renders the testnet disclaimer `Noda Ikut is a testnet prototype. No real value is involved.`, the network indicator `Network: BNB Smart Chain Testnet (97)`, and BscScan links for the configured `USDCMock`, `NodaToken`, and `Council` addresses. `public/logo.png` is the unchanged brand asset copied from `assets/logo.png`.
+`src/components/app-shell.tsx` and `src/components/main-nav.tsx` provide the hover-reveal desktop sidebar, mobile navigation sheet, skip link, grouped active-route navigation for `/wallet`, `/council`, `/trace`, `/exchange`, and `/explorer`, and the application frame. The landing page at `/` renders standalone outside the app shell with its own header, sections, and footer. `src/components/site-footer.tsx` renders the demo disclaimer `Noda Ikut is a demonstration build. No real value is involved.`, the network indicator `Network: BNB Smart Chain (97)`, and BscScan links for the configured `USDCMock`, `NodaToken`, and `Council` addresses. `public/nodanoda.png` is the unchanged brand asset copied from `assets/nodanoda.png`.
 
 ## Demo mode personas
 
@@ -264,12 +267,12 @@ Demo mode uses four testnet roles defined in `src/features/demo/personas.ts`:
 
 `PersonaProvider` in `src/features/demo/persona-context.tsx` exposes `persona`, `address`, `setPersona`, `assignAddress`, `assignments`, `sessionKey`, and `clearAssignment`. It maps wallet addresses to personas, saves only the addresses in `localStorage` under `noda:demo-personas:v1:<chainId>`, and rejects assigning one address to two personas. No private keys or mnemonics are stored, bundled, or requested. `sessionKey` combines the connected chain ID and address so Tasks 08 to 10 can reset persona-derived private state when either changes.
 
-The top bar shows the active persona name and address badge, and the strip below the header shows persona guidance for the current screen. `PersonaHint` tailors its guidance for each route, including the Exchange deposit flow on `/exchange`.
+The hover-reveal sidebar holds the persona switcher and connect control, and the strip below the screen top shows persona guidance for the current screen. `PersonaHint` tailors its guidance for each route, including the Exchange deposit flow on `/exchange`.
 
 Demo guardrails:
 
 - Personas can be assigned and selected only on chain 97 (BNB Smart Chain Testnet) or localhost chain 31337. On any other chain the persona dialog explains how to switch and hides assignment actions.
-- The "Testnet demo, no real value" badge is visible in the shell.
+- The "Demo mode, no real value" badge is visible in the shell.
 - Changing the wallet account or network updates the persona indicator immediately and rotates `sessionKey`.
 
 ### Four-account demo setup
@@ -277,8 +280,8 @@ Demo guardrails:
 The app expects the presenter to provide four testnet accounts from their own wallet. It never creates or imports accounts for you.
 
 1. In your browser wallet (for example MetaMask), create four new accounts used only for this demo and label them Victim, Thief, Intermediary, and Exchange. Do not use personal accounts, and never put private keys or recovery phrases in the repository, `.env` files, or the app.
-2. Switch the wallet to BNB Smart Chain Testnet (chain 97) and fund each demo account with testnet BNB from a BSC testnet faucet for gas. Later screens also need test USDC on each account; use the task flows once contracts are configured.
-3. Start the app with `npm run dev` or `npm run build && npm run start`, connect the wallet with an injected wallet, and open Demo personas in the top bar.
+2. Switch the wallet to BNB Smart Chain Testnet (chain 97) and fund each demo account with testnet BNB from a BSC testnet faucet for gas. Later screens also need USDC on each account; use the task flows once contracts are configured.
+3. Start the app with `npm run dev` or `npm run build && npm run start`, connect the wallet with an injected wallet, and open Demo personas in the hover sidebar.
 4. For each account, switch to it in the wallet, then use Assign current address beside the matching persona. If an address is already assigned, the dialog shows an error; remove its existing assignment before moving it to another persona.
 5. Switch accounts in the wallet to drive the demo. The persona name, address badge, and screen hint follow the active account. Selecting a persona that is assigned to another account shows a switch prompt, and Ask wallet to switch account calls `wallet_requestPermissions` when the wallet supports it.
 6. Mappings persist across reloads per chain in `localStorage`. Clear site data to reset all mappings. Removing an assignment in the dialog clears that persona immediately.
